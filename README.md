@@ -2,6 +2,12 @@
 
 A 3D golf game written in plain JavaScript and WebGL2, with a physics-based ball flight model and courses defined entirely in JSON. There are no dependencies and no build step.
 
+![Tee shot over Heron Pond, with the HUD, swing meter and minimap](docs/screenshots/tee-shot.jpeg)
+
+| Aerial view of the island green | Reading a putt |
+| --- | --- |
+| ![Aerial view of the island green on hole 5](docs/screenshots/island-green.jpeg) | ![Putting view with the slope grid on hole 1](docs/screenshots/putting.jpeg) |
+
 ## Features
 
 - **Nine-hole sample course**, Lantern Bay Golf Club (par 36)
