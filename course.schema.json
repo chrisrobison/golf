@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "course.schema.json",
+  "title": "Fairway golf course",
+  "description": "A complete golf course for the Fairway 3D golf game. Coordinates are [x, y] in the course units: +x to the right of the tee, +y toward the green. Bearings are degrees clockwise from +y.",
+  "type": "object",
+  "required": ["holes"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string" },
+    "author": { "type": "string" },
+    "location": { "type": "string" },
+    "description": { "type": "string" },
+    "units": { "enum": ["yards", "meters", "metres", "feet"], "default": "yards" },
+    "greenSpeed": { "type": "number", "minimum": 5, "maximum": 16, "default": 10.5, "description": "Stimpmeter reading in feet" },
+    "firmness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
+    "outOfBoundsMargin": { "type": "number", "minimum": 5, "default": 50 },
+    "wind": { "$ref": "#/$defs/wind" },
+    "sky": {
+      "type": "object",
+      "properties": {
+        "sunAzimuth": { "type": "number", "description": "Compass bearing of the sun (deg)" },
+        "sunElevation": { "type": "number", "minimum": 8, "maximum": 80 },
+        "clouds": { "type": "number", "minimum": 0, "maximum": 1 },
+        "haze": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "terrain": { "$ref": "#/$defs/terrain" },
+    "scenery": { "$ref": "#/$defs/scenery" },
+    "holes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/hole" } }
+  },
+  "$defs": {
+    "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+    "pathPoint": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] or [x, y, width]" },
+    "shape": {
+      "oneOf": [
+        {
+          "type": "object", "required": ["center", "size"],
+          "properties": { "type": { "const": "ellipse" }, "center": { "$ref": "#/$defs/point" }, "size": { "$ref": "#/$defs/point", "description": "[width, length]" }, "angle": { "type": "number", "description": "Clockwise rotation of the length axis (deg)" } }
+        },
+        {
+          "type": "object", "required": ["center", "radius"],
+          "properties": { "type": { "const": "circle" }, "center": { "$ref": "#/$defs/point" }, "radius": { "type": "number", "exclusiveMinimum": 0 } }
+        },
+        {
+          "type": "object", "required": ["points"],
+          "properties": { "type": { "const": "polygon" }, "points": { "type": "array", "items": { "$ref": "#/$defs/point" }, "minItems": 3 }, "smooth": { "type": "boolean", "default": true } }
+        },
+        {
+          "type": "object", "required": ["type", "points"],
+          "properties": { "type": { "const": "path" }, "points": { "type": "array", "items": { "$ref": "#/$defs/pathPoint" }, "minItems": 2 }, "width": { "type": "number" }, "smooth": { "type": "boolean", "default": true } }
+        }
+      ]
+    },
+    "wind": {
+      "type": "object",
+      "properties": {
+        "speed": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/point" }], "description": "mph, or [min, max]" },
+        "from": { "oneOf": [{ "type": "number" }, { "const": "random" }], "description": "Bearing the wind blows from" }
+      }
+    },
+    "terrain": {
+      "type": "object",
+      "properties": {
+        "points": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }, "description": "[x, y, elevation] control points" },
+        "hills": {
+          "type": "array",
+          "items": { "type": "object", "required": ["center"], "properties": { "center": { "$ref": "#/$defs/point" }, "radius": { "type": "number" }, "height": { "type": "number" } } }
+        },
+        "undulation": { "type": "number", "minimum": 0 },
+        "surround": { "type": "number" },
+        "seed": { "type": "integer" }
+      }
+    },
+    "scenery": {
+      "type": "object",
+      "properties": {
+        "treeDensity": { "type": "number", "minimum": 0 },
+        "clearance": { "type": "number", "minimum": 0 },
+        "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar"] } }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "required": ["tee", "pin", "green"],
+      "properties": {
+        "number": { "type": "integer" },
+        "name": { "type": "string" },
+        "par": { "type": "integer", "minimum": 3, "maximum": 6 },
+        "handicap": { "type": "integer" },
+        "description": { "type": "string" },
+        "tee": {
+          "oneOf": [
+            { "$ref": "#/$defs/point" },
+            {
+              "type": "object", "required": ["position"],
+              "properties": {
+                "position": { "$ref": "#/$defs/point" },
+                "elevation": { "type": "number" },
+                "size": { "$ref": "#/$defs/point" },
+                "aim": { "oneOf": [{ "$ref": "#/$defs/point" }, { "type": "array", "items": { "$ref": "#/$defs/point" } }] }
+              }
+            }
+          ]
+        },
+        "pin": { "$ref": "#/$defs/point" },
+        "green": {
+          "type": "object",
+          "properties": {
+            "shape": { "$ref": "#/$defs/shape" },
+            "elevation": { "type": "number" },
+            "slope": { "type": "object", "properties": { "toward": { "type": "number" }, "percent": { "type": "number" } } },
+            "contours": {
+              "type": "array",
+              "items": { "type": "object", "required": ["center"], "properties": { "center": { "$ref": "#/$defs/point" }, "radius": { "type": "number" }, "height": { "type": "number" } } }
+            },
+            "speed": { "type": "number" },
+            "fringe": { "type": "number" }
+          }
+        },
+        "fairways": { "type": "array", "items": { "$ref": "#/$defs/shape" } },
+        "bunkers": { "type": "array", "items": { "allOf": [{ "$ref": "#/$defs/shape" }], "properties": { "depth": { "type": "number" } } } },
+        "water": { "type": "array", "items": { "allOf": [{ "$ref": "#/$defs/shape" }], "properties": { "depth": { "type": "number" }, "elevation": { "type": "number" } } } },
+        "trees": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/point" },
+              { "type": "object", "required": ["position"], "properties": { "position": { "$ref": "#/$defs/point" }, "type": { "enum": ["oak", "pine", "poplar"] }, "height": { "type": "number" } } }
+            ]
+          }
+        },
+        "forests": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["shape"],
+            "properties": {
+              "shape": { "$ref": "#/$defs/shape" },
+              "spacing": { "type": "number", "minimum": 3 },
+              "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar"] } },
+              "height": { "$ref": "#/$defs/point" },
+              "seed": { "type": "integer" }
+            }
+          }
+        },
+        "terrain": { "$ref": "#/$defs/terrain" },
+        "bounds": {
+          "type": "object",
+          "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/point" }, "minItems": 3 }, "margin": { "type": "number" } }
+        },
+        "wind": { "$ref": "#/$defs/wind" },
+        "firmness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "greenSpeed": { "type": "number" },
+        "scenery": { "$ref": "#/$defs/scenery" }
+      }
+    }
+  }
+}

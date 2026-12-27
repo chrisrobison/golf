@@ -1,0 +1,273 @@
+{
+  "$schema": "../course.schema.json",
+  "name": "Lantern Bay Golf Club",
+  "author": "Course design sample",
+  "location": "Fictional parkland course",
+  "description": "Nine holes of rolling parkland: a gentle opener, a carry over Heron Pond, a creek-crossed par 5, an uphill climb, the island-green Lantern, and a downhill finish along the lake.",
+  "units": "yards",
+  "greenSpeed": 11,
+  "firmness": 0.55,
+  "outOfBoundsMargin": 55,
+  "wind": { "speed": [3, 12], "from": "random" },
+  "sky": { "sunAzimuth": 215, "sunElevation": 36, "clouds": 0.4, "haze": 0.35 },
+  "terrain": { "undulation": 1.2, "surround": 14, "seed": 7 },
+  "scenery": { "treeDensity": 1, "clearance": 30, "types": ["oak", "pine", "poplar"] },
+  "holes": [
+    {
+      "number": 1,
+      "name": "Lantern Lane",
+      "par": 4,
+      "handicap": 9,
+      "description": "A gentle handshake. Favour the right side to avoid the left fairway bunker; the green tilts back to front.",
+      "tee": { "position": [0, 0], "elevation": 2, "size": [12, 9] },
+      "pin": [3, 388],
+      "green": {
+        "shape": { "type": "ellipse", "center": [0, 384], "size": [27, 33], "angle": 5 },
+        "elevation": 3,
+        "slope": { "toward": 185, "percent": 1.8 },
+        "contours": [{ "center": [-6, 393], "radius": 6, "height": 0.25 }]
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 45, 26], [2, 150, 34], [-3, 260, 38], [0, 330, 30], [0, 362, 22]] }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [-23, 245], "size": [14, 22], "angle": 10 },
+        { "type": "ellipse", "center": [25, 275], "size": [12, 18], "angle": -15 },
+        { "type": "ellipse", "center": [-18, 372], "size": [10, 16], "angle": 30, "depth": 1.2 },
+        { "type": "ellipse", "center": [19, 393], "size": [9, 14], "angle": -20 }
+      ],
+      "terrain": {
+        "hills": [
+          { "center": [-65, 200], "radius": 50, "height": 4 },
+          { "center": [75, 300], "radius": 60, "height": 5 }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "name": "Heron's Carry",
+      "par": 3,
+      "handicap": 15,
+      "description": "All carry over Heron Pond. Anything short is wet; there is more room long and left than it looks.",
+      "tee": { "position": [0, 0], "elevation": 3, "size": [12, 8] },
+      "pin": [-4, 171],
+      "green": {
+        "shape": { "type": "ellipse", "center": [0, 168], "size": [30, 24], "angle": -10 },
+        "elevation": 1.2,
+        "slope": { "toward": 160, "percent": 1.5 }
+      },
+      "water": [
+        {
+          "type": "polygon",
+          "points": [[-40, 70], [-10, 60], [25, 66], [46, 90], [42, 134], [20, 147], [-15, 149], [-46, 140], [-56, 104]],
+          "depth": 1.5
+        }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [21, 182], "size": [10, 16], "angle": 20 },
+        { "type": "ellipse", "center": [-21, 179], "size": [9, 12], "angle": -30 }
+      ],
+      "trees": [
+        { "position": [46, 176], "type": "oak", "height": 16 },
+        { "position": [54, 152], "type": "oak", "height": 14 },
+        { "position": [-48, 196], "type": "poplar" }
+      ]
+    },
+    {
+      "number": 3,
+      "name": "The Bend",
+      "par": 5,
+      "handicap": 3,
+      "description": "Dogleg left around the pines. A creek crosses at the second landing area: lay up short, or carry it and leave a short iron to a green that slopes toward the water.",
+      "tee": { "position": [0, 0], "elevation": 1, "size": [12, 9], "aim": [[0, 255], [-110, 405]] },
+      "pin": [-160, 506],
+      "green": {
+        "shape": { "type": "ellipse", "center": [-165, 500], "size": [26, 36], "angle": -35 },
+        "elevation": 2,
+        "slope": { "toward": 140, "percent": 2.0 },
+        "contours": [{ "center": [-172, 510], "radius": 7, "height": 0.3 }]
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 50, 28], [1, 180, 36], [0, 255, 40], [-35, 320, 36], [-90, 385, 34], [-140, 440, 30], [-158, 472, 24]] }
+      ],
+      "water": [
+        { "type": "path", "points": [[-260, 418, 9], [-180, 428, 10], [-120, 425, 10], [-60, 410, 9], [-10, 402, 8]], "depth": 1.2 }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [-30, 262], "size": [16, 26], "angle": -30 },
+        { "type": "ellipse", "center": [31, 300], "size": [12, 20], "angle": 15 },
+        { "type": "ellipse", "center": [-186, 490], "size": [10, 18], "angle": -35 },
+        { "type": "ellipse", "center": [-141, 512], "size": [9, 14], "angle": 20 }
+      ],
+      "forests": [
+        {
+          "shape": { "type": "polygon", "points": [[-50, 140], [-32, 190], [-48, 250], [-78, 300], [-122, 345], [-190, 320], [-170, 220], [-110, 160]] },
+          "spacing": 8,
+          "types": ["pine", "pine", "oak"]
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "name": "Summit",
+      "par": 4,
+      "handicap": 5,
+      "description": "Plays a club and a half uphill to a green guarded by a false front. Take enough club.",
+      "tee": { "position": [0, 0], "elevation": 0, "size": [12, 9] },
+      "pin": [-3, 369],
+      "green": {
+        "shape": { "type": "ellipse", "center": [0, 364], "size": [26, 30] },
+        "elevation": 12,
+        "slope": { "toward": 180, "percent": 2.4 },
+        "contours": [{ "center": [0, 350], "radius": 5, "height": -0.35 }]
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 40, 30], [-4, 180, 34], [2, 280, 32], [0, 342, 22]] }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [-21, 232], "size": [12, 20], "angle": 10 },
+        { "type": "ellipse", "center": [22, 256], "size": [12, 18], "angle": -10 },
+        { "type": "ellipse", "center": [-17, 348], "size": [10, 12], "angle": 40, "depth": 1.4 }
+      ],
+      "terrain": {
+        "points": [[0, 200, 5], [0, 300, 9], [-80, 330, 13], [80, 330, 11]],
+        "hills": [{ "center": [-60, 250], "radius": 40, "height": 4 }]
+      }
+    },
+    {
+      "number": 5,
+      "name": "The Lantern",
+      "par": 3,
+      "handicap": 17,
+      "description": "The signature island green from an elevated tee. Club selection is everything — check the wind.",
+      "tee": { "position": [0, 0], "elevation": 4, "size": [11, 8] },
+      "pin": [4, 145],
+      "green": {
+        "shape": { "type": "ellipse", "center": [0, 142], "size": [26, 24], "angle": 15 },
+        "elevation": 1.5,
+        "slope": { "toward": 200, "percent": 1.2 }
+      },
+      "water": [{ "type": "ellipse", "center": [0, 138], "size": [90, 76], "depth": 1.8 }],
+      "trees": [
+        { "position": [-60, 120], "type": "poplar" },
+        { "position": [-64, 145], "type": "poplar" },
+        { "position": [62, 160], "type": "oak", "height": 15 }
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Long Meadow",
+      "par": 5,
+      "handicap": 1,
+      "description": "The longest hole. A lake runs down the right of the drive and a line of pot bunkers crosses the fairway 335 out.",
+      "tee": { "position": [0, 0], "elevation": 0, "size": [12, 9], "aim": [[0, 260], [25, 432]] },
+      "pin": [36, 567],
+      "green": {
+        "shape": { "type": "ellipse", "center": [34, 560], "size": [24, 36], "angle": 8 },
+        "elevation": 2,
+        "slope": { "toward": 200, "percent": 2.2 },
+        "contours": [{ "center": [28, 571], "radius": 5, "height": 0.3 }]
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 50, 30], [0, 200, 38], [5, 300, 40], [15, 380, 36], [28, 470, 32], [33, 530, 22]] }
+      ],
+      "water": [
+        { "type": "polygon", "points": [[52, 140], [85, 128], [112, 180], [106, 262], [80, 322], [52, 302], [44, 222]], "depth": 2 }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [-10, 337], "size": [8, 6], "depth": 1.4 },
+        { "type": "ellipse", "center": [8, 340], "size": [8, 6], "depth": 1.4 },
+        { "type": "ellipse", "center": [26, 336], "size": [8, 6], "depth": 1.4 },
+        { "type": "ellipse", "center": [18, 552], "size": [9, 16], "angle": 10 },
+        { "type": "ellipse", "center": [51, 567], "size": [10, 15], "angle": -10 }
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Crosswind",
+      "par": 4,
+      "handicap": 7,
+      "description": "Dogleg right around a stand of oaks with the prevailing wind off the left. Cut the corner at your peril.",
+      "tee": { "position": [0, 0], "elevation": 1, "size": [12, 9], "aim": [5, 245] },
+      "pin": [116, 405],
+      "wind": { "speed": 13, "from": 270 },
+      "green": {
+        "shape": { "type": "ellipse", "center": [112, 400], "size": [26, 30], "angle": 40 },
+        "elevation": 0.5,
+        "slope": { "toward": 300, "percent": 1.6 }
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 50, 28], [3, 170, 34], [8, 250, 38], [45, 320, 34], [85, 370, 28], [100, 386, 22]] }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [-20, 262], "size": [14, 22], "angle": 20 },
+        { "type": "ellipse", "center": [95, 392], "size": [8, 14], "angle": 40 },
+        { "type": "ellipse", "center": [129, 413], "size": [8, 12], "angle": 40 }
+      ],
+      "forests": [
+        {
+          "shape": { "type": "polygon", "points": [[42, 120], [90, 160], [122, 250], [132, 330], [98, 330], [64, 282], [40, 200]] },
+          "spacing": 9,
+          "types": ["oak"],
+          "height": [13, 19]
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "name": "Pot Luck",
+      "par": 4,
+      "handicap": 13,
+      "description": "Short and drivable for the brave, but the fairway is peppered with deep pots and the two-tier green runs away from you.",
+      "tee": { "position": [0, 0], "elevation": 2, "size": [11, 8] },
+      "pin": [-13, 327],
+      "green": {
+        "shape": { "type": "polygon", "points": [[-22, 302], [4, 300], [12, 316], [6, 334], [-12, 339], [-25, 324]] },
+        "elevation": 1.5,
+        "slope": { "toward": 150, "percent": 2.0 },
+        "contours": [{ "center": [-14, 327], "radius": 8, "height": 0.3 }]
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 40, 26], [0, 150, 32], [-6, 240, 34], [-8, 290, 24]] }
+      ],
+      "bunkers": [
+        { "type": "circle", "center": [-14, 215], "radius": 4, "depth": 1.7 },
+        { "type": "circle", "center": [10, 232], "radius": 4, "depth": 1.7 },
+        { "type": "circle", "center": [-2, 258], "radius": 3.5, "depth": 1.7 },
+        { "type": "circle", "center": [14, 271], "radius": 4, "depth": 1.7 },
+        { "type": "circle", "center": [-22, 284], "radius": 4, "depth": 1.7 },
+        { "type": "circle", "center": [-29, 311], "radius": 3.5, "depth": 1.6 },
+        { "type": "circle", "center": [12, 331], "radius": 3.5, "depth": 1.6 },
+        { "type": "circle", "center": [-7, 295], "radius": 3, "depth": 1.6 }
+      ],
+      "terrain": { "undulation": 1.8 },
+      "scenery": { "treeDensity": 0.6, "types": ["pine"] }
+    },
+    {
+      "number": 9,
+      "name": "Homeward",
+      "par": 4,
+      "handicap": 11,
+      "description": "From the clubhouse hill the fairway falls away to the valley, then bends left to a green hard against the lake.",
+      "tee": { "position": [0, 0], "elevation": 8, "size": [13, 9], "aim": [0, 262] },
+      "pin": [-46, 447],
+      "green": {
+        "shape": { "type": "ellipse", "center": [-42, 440], "size": [27, 32], "angle": -15 },
+        "elevation": 1,
+        "slope": { "toward": 120, "percent": 1.6 }
+      },
+      "fairways": [
+        { "type": "path", "points": [[0, 60, 30], [0, 180, 36], [-4, 270, 40], [-20, 350, 34], [-35, 412, 24]] }
+      ],
+      "water": [
+        { "type": "polygon", "points": [[-76, 378], [-62, 396], [-63, 430], [-71, 462], [-96, 478], [-128, 452], [-122, 400], [-100, 374]], "depth": 1.6 }
+      ],
+      "bunkers": [
+        { "type": "ellipse", "center": [23, 266], "size": [14, 24], "angle": -10 },
+        { "type": "ellipse", "center": [-21, 449], "size": [9, 16], "angle": -15 },
+        { "type": "ellipse", "center": [-37, 463], "size": [14, 7], "angle": -15 }
+      ],
+      "terrain": { "points": [[0, 250, 0], [0, 120, 3]] }
+    }
+  ]
+}
