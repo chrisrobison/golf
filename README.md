@@ -10,18 +10,20 @@ A 3D golf game written in plain JavaScript and WebGL2, with a physics-based ball
 
 ## Features
 
-- **Nine-hole sample course**, Lantern Bay Golf Club (par 36)
+- **Nine-hole sample course**, Lantern Bay Golf Club (par 36), plus two-hole samples for other landscapes
+- **Five biomes** (parkland, California coast, Scottish links, Sonoran desert, alpine) with their own turf, plants, rocks, skies and horizons
 - **Ball flight** with drag, Magnus lift, spin decay and wind that strengthens with height, with club launch data based on TrackMan tour averages
 - **Bounce and roll** that respond to spin, turf firmness, slope and green speed (stimpmeter)
 - **Three-click swing meter** with draw/fade and high/low shot shaping
 - **Putting** with a slope grid and animated downhill flow
-- **Procedural rendering** of turf, sky, water, trees, sun shadows and the ball tracer
+- **Procedural rendering** of turf, grass, sky, water, trees, sun shadows and the ball tracer
+- **Low, Medium and High quality**, chosen automatically or in the course menu, with adaptive resolution
 - **Hole flyovers, minimap and scorecard**, with sound effects synthesized through the Web Audio API
 - **Built-in course editor**: edit JSON in the game, or drag and drop a course file onto the page
 
 ## Getting started
 
-You need a browser with WebGL2 support.
+You need a browser with WebGL2 and JSON modules (Chrome or Edge 123+, or another current browser). Running the tests needs Node 20.10 or later.
 
 ```sh
 git clone https://github.com/chrisrobison/golf.git
@@ -55,10 +57,16 @@ Each full swing takes three presses of <kbd>Space</kbd> (or clicks on the meter)
 | Course menu and editor | <kbd>Esc</kbd> |
 | Sound on/off | <kbd>N</kbd> |
 | Help | <kbd>H</kbd> |
+| Graphics showcase | <kbd>G</kbd> |
+| Diagnostics panel | <kbd>`</kbd> |
 
 On touch devices, drag to aim and tap the **Swing** button.
 
 Scoring includes penalty strokes for water and out of bounds. A hole is picked up at five over par.
+
+## Graphics quality
+
+Pick **Graphics quality** in the course menu, or add `?quality=low`, `medium`, `high` or `auto` to the URL. [docs/graphics.md](docs/graphics.md) lists what each level does, the measurements and the known limitations. Performance has only been measured on an Apple M4 Pro.
 
 ## Creating courses
 
@@ -90,6 +98,33 @@ Here is a minimal one-hole course:
 - Shapes can be an `ellipse`, `circle`, `polygon` or `path`.
 - Holes can also define fairways, water, trees, forests, terrain, bounds and wind.
 
+### Biomes
+
+Set `"biome"` on the course, or on one hole, to get a whole landscape:
+
+```json
+{
+  "name": "Pacific Bluff Golf Club",
+  "biome": "california-coastal",
+  "sky": { "preset": "coastal-fog", "sunElevation": 24, "sunAzimuth": 250 },
+  "scenery": { "treeDensity": 0.45, "types": ["cypress", "pine"], "groundCover": 0.6 },
+  "holes": []
+}
+```
+
+(Add at least one hole.) The built-in biomes are `temperate-parkland`, `california-coastal`, `scottish-links`, `sonoran-desert` and `alpine-mountain`, each defined in [`biomes/`](biomes). Samples: [`pacific-bluff`](courses/pacific-bluff.json), [`kirk-links`](courses/kirk-links.json), [`saguaro-wash`](courses/saguaro-wash.json) and [`granite-pass`](courses/granite-pass.json), for example `?course=courses/kirk-links.json`.
+
+A biome only supplies defaults. Precedence is biome, then the course's `terrain`, `scenery`, `sky` and `wind`, then the hole's. A biome can change play, not just appearance: undulation, surrounding elevation, wind, trees and solid rocks all come with it. Courses without a biome are unaffected.
+
+| Key | Meaning |
+| --- | --- |
+| `terrain.palette` | Linear RGB colours (`rough`, `fairway`, `green`, `sand`, `rock`, `waterDeep`, …) and a `foliage` multiplier |
+| `terrain.bare`, `terrain.cliffs` | Open soil in the rough, exposed rock on steep slopes (0–1) |
+| `scenery.groundCover` | Tufts and flowers, 0–1 (0.5 is the default look) |
+| `scenery.grass` | `height`, `density`, `dryness` multipliers for long grass |
+| `scenery.rocks` | `density`, `size` (radius range), `solid`; without `solid` they are pebbles |
+| `scenery.distant` | `type`: `none`, `hills`, `forest`, `mountains`, `desert`, `coast`, `dunes`; `bearing`: direction of the sea |
+
 ### Loading a course
 
 - Drag a `.json` file onto the page.
@@ -104,13 +139,17 @@ A course that you load from a file or change in the editor is saved in `localSto
 .
 ├── index.html            # Page layout, HUD and styles
 ├── course.schema.json    # JSON Schema for course files
+├── biomes/               # Built-in landscape definitions
 ├── courses/
-│   └── lantern-bay.json  # Sample nine-hole course
+│   ├── lantern-bay.json  # Sample nine-hole course
+│   └── *.json            # Short biome samples
 └── js/
     ├── game.js           # Game state, controls, cameras, shot flow and sound
     ├── course.js         # Course parsing, validation and hole generation
+    ├── biomes.js         # Biome loading and validation
     ├── physics.js        # Ball flight, bounce and roll
-    ├── renderer.js       # WebGL2 renderer and shaders
+    ├── renderer.js       # WebGL2 renderer
+    ├── gfx/              # Shaders, lighting, meshes and graphics settings
     ├── ui.js             # HUD, swing meter, minimap, scorecard and editor
     └── math.js           # Vector and matrix helpers, seeded RNG and noise
 ```
@@ -120,6 +159,7 @@ A course that you load from a file or change in the editor is saved in `localSto
 The code uses native ES modules, so you can edit a file and reload the page.
 
 - `course.js` and `physics.js` have no DOM dependencies.
+- Run the tests with `node --test`; see [docs/graphics.md](docs/graphics.md) for renderer options, the screenshot tool and the end-to-end check (`node tools/smoke.mjs`).
 - The running game is available as `window.game` in the browser console. Set `game.paused = true` and call `game.step()` to advance it frame by frame.
 
 ## Contributing

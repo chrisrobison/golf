@@ -1,0 +1,28 @@
+{
+  "$schema": "../course.schema.json",
+  "name": "Saguaro Wash",
+  "biome": "sonoran-desert",
+  "firmness": 0.7,
+  "holes": [
+    {
+      "number": 1, "name": "Ribbon", "par": 4,
+      "tee": { "position": [0, 0], "elevation": 5, "size": [12, 9] },
+      "pin": [-20, 358],
+      "green": { "shape": { "type": "ellipse", "center": [-18, 354], "size": [26, 32], "angle": -15 }, "elevation": 3, "slope": { "toward": 170, "percent": 1.9 } },
+      "fairways": [{ "type": "path", "points": [[0, 60, 24], [5, 160, 34], [0, 250, 32], [-14, 325, 20]] }],
+      "bunkers": [
+        { "type": "ellipse", "center": [-24, 230], "size": [16, 24], "angle": 20 },
+        { "type": "ellipse", "center": [3, 352], "size": [10, 18], "angle": -10 }
+      ]
+    },
+    {
+      "number": 2, "name": "Oasis", "par": 3,
+      "tee": { "position": [0, 0], "elevation": 4, "size": [11, 8] },
+      "pin": [4, 156],
+      "green": { "shape": { "type": "ellipse", "center": [2, 154], "size": [28, 26] }, "elevation": 2, "slope": { "toward": 200, "percent": 1.4 } },
+      "water": [{ "type": "ellipse", "center": [-24, 100], "size": [46, 56], "angle": 30, "depth": 1.4 }],
+      "trees": [{ "position": [-54, 108], "type": "palm" }, { "position": [-50, 122], "type": "palm" }, { "position": [-36, 134], "type": "palm" }],
+      "bunkers": [{ "type": "ellipse", "center": [22, 148], "size": [10, 18], "angle": -25 }]
+    }
+  ]
+}

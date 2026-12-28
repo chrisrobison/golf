@@ -300,6 +300,10 @@ export function simulate(env, start, launch, opts = {}) {
     // trees
     if (env.treesNear) {
       for (const tr of env.treesNear(x, y)) {
+        if (tr.capsules) {
+          hitCapsules(tr.capsules, px, py, pz);
+          continue;
+        }
         const dx = x - tr.x, dy = y - tr.y, d2 = dx * dx + dy * dy;
         if (z < tr.z + tr.trunkH + 0.3 && d2 < (tr.trunkR + R) ** 2) {
           const d = Math.sqrt(d2) || 1e-3, nx = dx / d, ny = dy / d;
@@ -354,6 +358,46 @@ export function simulate(env, start, launch, opts = {}) {
     return 'air';
   }
 
+  // solid limbs (cactus): swept in quarter steps so a fast ball cannot pass through a thin arm
+  function hitCapsules(capsules, px, py, pz) {
+    for (let k = 1; k <= 4; k++) {
+      const sx = px + ((x - px) * k) / 4, sy = py + ((y - py) * k) / 4, sz = pz + ((z - pz) * k) / 4;
+      for (const c of capsules) {
+        const ex = c.b[0] - c.a[0], ey = c.b[1] - c.a[1], ez = c.b[2] - c.a[2];
+        const u = clamp(((sx - c.a[0]) * ex + (sy - c.a[1]) * ey + (sz - c.a[2]) * ez) / (ex * ex + ey * ey + ez * ez || 1), 0, 1);
+        const qx = c.a[0] + ex * u, qy = c.a[1] + ey * u, qz = c.a[2] + ez * u;
+        const d = Math.hypot(sx - qx, sy - qy, sz - qz);
+        if (d >= c.r + R || d < 1e-6) continue;
+        const nx = (sx - qx) / d, ny = (sy - qy) / d, nz = (sz - qz) / d;
+        const vn = vx * nx + vy * ny + vz * nz;
+        if (vn >= 0) continue;
+        vx = (vx - 1.4 * vn * nx) * 0.75; vy = (vy - 1.4 * vn * ny) * 0.75; vz = (vz - 1.4 * vn * nz) * 0.75;
+        const out = c.r + R + 0.01;
+        x = qx + nx * out; y = qy + ny * out; z = qz + nz * out;
+        if (t - lastTreeT > 0.2) ev(t, 'tree', x, y, z, { part: c.part || 'trunk' });
+        lastTreeT = t;
+        return;
+      }
+    }
+  }
+
+  // a rolling ball bounces off solid boulders
+  function rollIntoRocks() {
+    for (const o of env.treesNear(x, y)) {
+      if (!o.rock) continue;
+      const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+      const reach = Math.sqrt(Math.max(0, (o.r + R) ** 2 - (z - o.z) ** 2));
+      if (d >= reach || d < 1e-6) continue;
+      const nx = dx / d, ny = dy / d, vn = vx * nx + vy * ny;
+      if (vn >= 0) continue;
+      vx = (vx - 1.4 * vn * nx) * 0.7; vy = (vy - 1.4 * vn * ny) * 0.7;
+      x = o.x + nx * (reach + 0.002); y = o.y + ny * (reach + 0.002);
+      z = groundH(x, y) + R;
+      if (t - lastTreeT > 0.2) ev(t, 'tree', x, y, z, { part: 'rock' });
+      lastTreeT = t;
+    }
+  }
+
   // ---------------------------------------------------------------- ground (slide / roll)
   function groundStep(dt) {
     const surf = env.surface(x, y);
@@ -399,6 +443,7 @@ export function simulate(env, start, launch, opts = {}) {
     x += vx * dt; y += vy * dt;
     z = groundH(x, y) + R;
     t += dt;
+    if (env.hasRocks) rollIntoRocks();
 
     // cup
     const dx = env.pin.x - x, dy = env.pin.y - y;

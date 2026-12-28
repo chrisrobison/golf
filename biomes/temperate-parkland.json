@@ -1,0 +1,14 @@
+{
+  "name": "Temperate parkland",
+  "description": "Mown turf among broadleaf and conifer woodland, with wooded hills on the horizon.",
+  "sky": {},
+  "terrain": {},
+  "scenery": {
+    "types": ["oak", "pine", "poplar"],
+    "treeDensity": 1,
+    "groundCover": 0.5,
+    "grass": { "height": 1, "density": 1, "dryness": 1 },
+    "rocks": { "density": 0 },
+    "distant": { "type": "forest" }
+  }
+}

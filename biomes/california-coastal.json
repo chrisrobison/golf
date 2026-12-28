@@ -1,0 +1,26 @@
+{
+  "name": "California coastal",
+  "description": "Sun-dried headland above the ocean: windswept cypress, pines and golden native grass.",
+  "sky": { "sunAzimuth": 250, "sunElevation": 34, "clouds": 0.25, "haze": 0.45, "zenith": [0.05, 0.19, 0.52], "horizon": [0.52, 0.66, 0.80] },
+  "wind": { "speed": [6, 16], "from": 280 },
+  "terrain": {
+    "undulation": 1.4,
+    "surround": -7,
+    "bare": 0.18,
+    "cliffs": 1,
+    "palette": {
+      "rough": [0.082, 0.090, 0.030], "roughAlt": [0.145, 0.125, 0.042], "deep": [0.120, 0.098, 0.036], "dry": [0.260, 0.180, 0.070],
+      "firstCut": [0.066, 0.108, 0.028], "fairway": [0.068, 0.138, 0.038], "green": [0.082, 0.172, 0.062],
+      "sand": [0.500, 0.420, 0.290], "soil": [0.230, 0.130, 0.062], "rock": [0.190, 0.135, 0.085],
+      "waterShallow": [0.030, 0.150, 0.150], "waterDeep": [0.003, 0.048, 0.105], "foliage": [0.90, 0.92, 0.95]
+    }
+  },
+  "scenery": {
+    "types": ["cypress", "cypress", "pine", "shrub"],
+    "treeDensity": 0.35,
+    "groundCover": 0.6,
+    "grass": { "height": 1.05, "density": 0.9, "dryness": 1.5 },
+    "rocks": { "density": 0.5, "size": [0.25, 1.1], "solid": true },
+    "distant": { "type": "coast", "bearing": 270 }
+  }
+}

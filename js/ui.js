@@ -65,6 +65,9 @@ export class UI {
     $('btn-help').onclick = () => this.openModal('help');
     $('help-close').onclick = () => this.closeModal('help');
     $('m-close').onclick = () => this.closeModal('menu');
+    $('m-quality').onchange = (e) => { e.target.blur(); g.setQuality(e.target.value); };
+    $('m-diag').onclick = () => { this.closeModal('menu'); g.diag.toggle(true); };
+    $('m-showcase').onclick = () => { this.closeModal('menu'); g.showcase.toggle(true); };
     $('m-load').onclick = () => $('file-input').click();
     $('loading-pick').onclick = () => $('file-input').click();
     $('file-input').onchange = async (e) => {
@@ -214,10 +217,11 @@ export class UI {
     el.firstChild.textContent = text;
   }
 
-  toast(html, { kind = '', ms = 2600, sub = '' } = {}) {
+  toast(title, { kind = '', ms = 2600, sub = '' } = {}) {
     const d = document.createElement('div');
     d.className = 'panel t ' + kind;
-    d.innerHTML = html + (sub ? `<small>${sub}</small>` : '');
+    d.textContent = title;
+    if (sub) d.appendChild(document.createElement('small')).textContent = sub;
     this.toastBox.appendChild(d);
     while (this.toastBox.children.length > 3) this.toastBox.firstChild.remove();
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, ms);
@@ -362,7 +366,7 @@ export class UI {
     const row = (cells, th) => '<tr>' + cells.map((c) => (th ? `<th>${c}</th>` : `<td>${c}</td>`)).join('') + '</tr>';
     $('card-table').innerHTML = `<table class="card">${row(head, true)}${row(yds)}${row(par)}${row(sc)}${row(pt)}</table>`;
     const done = g.scores.filter((r) => r && r.done).length;
-    $('card-title').textContent = final ? 'Round complete' : holeDone ? scoreName(g.scores[g.holeIndex].strokes, g.hole.par) : 'Scorecard';
+    $('card-title').textContent = final ? 'Round complete' : holeDone ? (g.unscored ? 'Practice — not scored' : scoreName(g.scores[g.holeIndex].strokes, g.hole.par)) : 'Scorecard';
     $('card-sub').textContent = `${course.name} · ${done ? `${fmtToPar(tot - totPar)} through ${done}` : 'No holes completed yet'}`;
     const actions = $('card-actions');
     actions.innerHTML = '';
@@ -392,12 +396,15 @@ export class UI {
     list.innerHTML = '';
     course.holes.forEach((h, i) => {
       const b = document.createElement('button');
-      b.innerHTML = `<b>${h.number}. ${h.name || 'Hole ' + h.number}</b><small>Par ${h.par}${g.yardages[i] ? ' · ' + Math.round(g.yardages[i] / YD) + ' yds' : ''}</small>`;
+      b.innerHTML = `<b></b><small>Par ${h.par}${g.yardages[i] ? ' · ' + Math.round(g.yardages[i] / YD) + ' yds' : ''}</small>`;
+      b.firstChild.textContent = `${h.number}. ${h.name || 'Hole ' + h.number}`;
       if (i === g.holeIndex) b.style.borderColor = 'var(--accent)';
       b.onclick = () => { this.closeModal('menu'); g.startHole(i); };
       list.appendChild(b);
     });
     $('editor').style.display = 'none';
+    $('m-quality').value = g.qualityChoice;
+    $('m-quality').options[0].textContent = `Auto (${g.autoLevel})`;
     this.openModal('menu');
   }
 

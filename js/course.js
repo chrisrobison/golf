@@ -4,6 +4,8 @@
 // Plan coordinates: x = east (right of the tee when the hole plays north), y = north, z = up.
 // All JSON distances use the course "units" (yards by default) and are converted to metres here.
 
+import { PRESET_NAMES } from './gfx/atmosphere.js';
+import { findBiome, cleanSection, mergeLayers } from './biomes.js';
 import { clamp, lerp, smoothstep, mulberry32, noise2, fbm, catmullRom, DEG, bearing } from './math.js';
 
 export const UNITS = { yards: 0.9144, yard: 0.9144, yd: 0.9144, meters: 1, metres: 1, m: 1, feet: 0.3048, foot: 0.3048, ft: 0.3048 };
@@ -23,16 +25,45 @@ export const SURF = {
 
 export class CourseError extends Error {}
 
+export const MAX_ROCK_R = 10; // m; must stay below the 12 m collision cell
+
 // Tree archetypes; dimensions are fractions of total height.
 export const TREE_TYPES = {
   oak:    { trunkH: 0.42, trunkR: 0.035, cz: 0.64, rx: 0.36, rz: 0.34, height: [10, 17] },
   pine:   { trunkH: 0.22, trunkR: 0.025, cz: 0.56, rx: 0.21, rz: 0.44, height: [14, 24] },
   poplar: { trunkH: 0.18, trunkR: 0.022, cz: 0.57, rx: 0.13, rz: 0.42, height: [15, 23] },
+  cypress: { trunkH: 0.55, trunkR: 0.04, cz: 0.76, rx: 0.45, rz: 0.2, height: [9, 16] },
+  willow: { trunkH: 0.3, trunkR: 0.045, cz: 0.58, rx: 0.42, rz: 0.4, height: [8, 14] },
+  palm:   { trunkH: 0.86, trunkR: 0.018, cz: 0.88, rx: 0.26, rz: 0.13, height: [9, 16] },
+  shrub:  { trunkH: 0, trunkR: 0.05, cz: 0.48, rx: 0.65, rz: 0.5, height: [1, 2.4] },
+  // no canopy: the ball collides with these capsules [x0, y0, z0, x1, y1, z1, radius] (y up, unit height)
+  cactus: {
+    trunkH: 0.95, trunkR: 0.055, cz: 0.5, rx: 0.2, rz: 0.5, height: [4, 8],
+    capsules: [
+      [0, 0, 0, 0, 0.94, 0, 0.055],
+      [0, 0.4, 0, 0.17, 0.44, 0, 0.036], [0.17, 0.44, 0, 0.17, 0.72, 0, 0.036],
+      [0, 0.52, 0, -0.15, 0.56, 0, 0.033], [-0.15, 0.56, 0, -0.15, 0.8, 0, 0.033],
+    ],
+  },
 };
+
+// unit capsules → plan coordinates, with the same yaw the renderer applies to the mesh
+export function placeCapsules(capsules, x, y, z, h, rot) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const at = (lx, ly, lz) => [x + h * (c * lx + s * lz), y - h * (-s * lx + c * lz), z + h * ly];
+  return capsules.map((k) => ({ a: at(k[0], k[1], k[2]), b: at(k[3], k[4], k[5]), r: k[6] * h }));
+}
+
+// Mowing patterns (appearance only). Index in each list is the value the shader receives.
+export const MOW_PATTERNS = { fairway: ['none', 'stripes', 'checkerboard', 'curved'], green: ['none', 'crosshatch', 'stripes'] };
+const MOW_DEFAULTS = { fairway: 'stripes', green: 'crosshatch', width: undefined, angle: 0 };
 
 // ------------------------------------------------------------------ parsing / validation
 
 const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+// display strings from a course file: anything that isn't text or a number is dropped
+const text = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
+const isType = (t) => typeof t === 'string' && Object.hasOwn(TREE_TYPES, t);
 
 export function parseCourse(input) {
   let raw = input;
@@ -50,31 +81,85 @@ export function parseCourse(input) {
   if (!U) throw new CourseError(`Unknown units "${raw.units}". Use yards, meters or feet.`);
 
   const warnings = [];
+  const clean = {};
+  for (const k of ['terrain', 'scenery', 'sky']) clean[k] = cleanSection(k, raw[k], 'Course', warnings);
+  const biome = validated(() => findBiome(raw.biome, 'Course'));
+  if (!biome && raw.biome !== undefined && raw.biome !== null) warnings.push('Course: "biome" must be a biome name. Ignored.');
   const course = {
     raw,
-    name: raw.name || 'Untitled Course',
-    author: raw.author || '',
-    location: raw.location || '',
-    description: raw.description || '',
+    name: text(raw.name) || 'Untitled Course',
+    author: text(raw.author),
+    location: text(raw.location),
+    description: text(raw.description),
     units: unitName,
     U,
     greenSpeed: num(raw.greenSpeed, 10.5),
     firmness: clamp(num(raw.firmness, 0.5), 0, 1),
-    wind: raw.wind || { speed: [0, 10], from: 'random' },
-    sky: Object.assign({ sunAzimuth: 215, sunElevation: 38, clouds: 0.35, haze: 0.35 }, raw.sky || {}),
-    terrain: Object.assign({ undulation: 1.0, surround: 12, seed: 1 }, raw.terrain || {}),
-    scenery: Object.assign({ treeDensity: 1, clearance: 28, types: ['oak', 'pine', 'poplar'] }, raw.scenery || {}),
+    biome: biome ? raw.biome : null,
+    clean, // the sections after unusable values are removed
+    wind: raw.wind || biome?.wind || { speed: [0, 10], from: 'random' },
+    sky: Object.assign({ sunAzimuth: 215, sunElevation: 38, clouds: 0.35, haze: 0.35 }, clean.sky),
+    terrain: mergeTerrain(biome, U, clean.terrain),
+    scenery: mergeScenery(biome, U, clean.scenery),
     outOfBoundsMargin: num(raw.outOfBoundsMargin, 50),
     warnings,
   };
+  course.mowing = normalizeMowing(raw.mowing, MOW_DEFAULTS, U, 'Course', warnings);
+  checkSky(clean.sky, 'Course', warnings);
   course.holes = raw.holes.map((h, i) => normalizeHole(h, i, course, warnings));
   return course;
+}
+
+function validated(f) {
+  try {
+    return f();
+  } catch (e) {
+    throw new CourseError(e.message);
+  }
+}
+
+// biome files are in metres; course values are in course units
+function inUnits(o, keys, U) {
+  const out = { ...o };
+  for (const k of keys) if (typeof out[k] === 'number') out[k] /= U;
+  return out;
+}
+
+// defaults < biome < course < hole
+function mergeTerrain(biome, U, ...sections) {
+  const base = biome ? inUnits(biome.terrain, ['undulation', 'surround'], U) : null;
+  return mergeLayers([{ undulation: 1.0, surround: 12, seed: 1 }, base, ...sections], ['palette']);
+}
+
+function mergeScenery(biome, U, ...sections) {
+  let base = biome ? inUnits(biome.scenery, ['clearance'], U) : null;
+  if (base?.rocks?.size) base.rocks = { ...base.rocks, size: base.rocks.size.map((v) => v / U) };
+  return mergeLayers([{ treeDensity: 1, clearance: 28, types: ['oak', 'pine', 'poplar'] }, base, ...sections], ['grass', 'rocks', 'distant']);
+}
+
+function checkSky(sky, where, warnings) {
+  if (!sky || typeof sky !== 'object') return null;
+  if (sky.preset !== undefined && !PRESET_NAMES.includes(sky.preset)) warnings.push(`${where}: unknown sky preset ${JSON.stringify(sky.preset)}. Use ${PRESET_NAMES.join(', ')}.`);
+  return sky;
+}
+
+function normalizeMowing(m, base, U, where, warnings) {
+  const out = { ...base };
+  if (!m || typeof m !== 'object') return out;
+  for (const k of ['fairway', 'green']) {
+    if (m[k] === undefined) continue;
+    if (MOW_PATTERNS[k].includes(m[k])) out[k] = m[k];
+    else warnings.push(`${where}: unknown ${k} mowing pattern ${JSON.stringify(m[k])}. Use ${MOW_PATTERNS[k].join(', ')}.`);
+  }
+  if (num(m.width, 0) > 0) out.width = m.width * U; // metres
+  out.angle = num(m.angle, out.angle); // degrees clockwise from the line of play
+  return out;
 }
 
 function normalizeHole(h, i, course, warnings) {
   if (!h || typeof h !== 'object') throw new CourseError(`Hole ${i + 1} must be an object.`);
   const U = course.U;
-  const where = `Hole ${h.number ?? i + 1}`;
+  const where = `Hole ${num(h.number, i + 1)}`;
   const P = (p, what) => {
     if (!Array.isArray(p) || p.length < 2 || !isFinite(p[0]) || !isFinite(p[1])) throw new CourseError(`${where}: ${what} must be [x, y].`);
     return [p[0] * U, p[1] * U];
@@ -125,17 +210,25 @@ function normalizeHole(h, i, course, warnings) {
   });
   const trees = list(h.trees).map((t) => {
     const tt = Array.isArray(t) ? { position: t } : t;
-    const type = TREE_TYPES[tt.type] ? tt.type : 'oak';
+    const type = isType(tt.type) ? tt.type : 'oak';
     return { p: P(tt.position, 'tree position'), type, h: tt.height !== undefined ? num(tt.height, 14) * U : undefined };
   });
   const forests = list(h.forests).map((f, k) => ({
     shape: normShape(f.shape || f, U, `${where} forest ${k + 1}`),
     spacing: Math.max(3, num(f.spacing, 9 / U) * U),
-    types: list(f.types).filter((t) => TREE_TYPES[t]),
+    types: list(f.types).filter(isType),
     height: Array.isArray(f.height) ? [f.height[0] * U, f.height[1] * U] : null,
     seed: num(f.seed, k + 1),
   }));
-  const tr = Object.assign({}, course.terrain, h.terrain || {});
+  const own = {};
+  for (const k of ['terrain', 'scenery', 'sky']) own[k] = cleanSection(k, h[k], where, warnings);
+  if (h.biome !== undefined && h.biome !== null && typeof h.biome !== 'string') warnings.push(`${where}: "biome" must be a biome name. Ignored.`);
+  const biomeId = typeof h.biome === 'string' ? h.biome : course.biome;
+  const biome = validated(() => findBiome(biomeId, where));
+  const raw = course.raw;
+  const tr = mergeTerrain(biome, U, course.clean.terrain, own.terrain);
+  const scenery = mergeScenery(biome, U, course.clean.scenery, own.scenery);
+  for (const t of list(scenery.types)) if (!isType(t)) warnings.push(`${where}: unknown tree type ${JSON.stringify(t)} in scenery.types.`);
   const terrain = {
     points: list(tr.points).map((p) => {
       if (!Array.isArray(p) || p.length < 3) throw new CourseError(`${where}: terrain.points entries must be [x, y, elevation].`);
@@ -155,8 +248,8 @@ function normalizeHole(h, i, course, warnings) {
   return {
     index: i,
     number: num(h.number, i + 1),
-    name: h.name || '',
-    description: h.description || '',
+    name: text(h.name),
+    description: text(h.description),
     par: clamp(Math.round(num(h.par, 4)), 3, 6),
     handicap: num(h.handicap, 0),
     tee,
@@ -171,9 +264,15 @@ function normalizeHole(h, i, course, warnings) {
     terrain,
     bounds,
     margin,
-    wind: h.wind || course.wind,
+    biome: biomeId,
+    biomeSky: biome?.sky ?? null,
+    wind: h.wind || raw.wind || biome?.wind || course.wind,
     firmness: clamp(num(h.firmness, course.firmness), 0, 1),
-    scenery: Object.assign({}, course.scenery, h.scenery || {}),
+    scenery,
+    // appearance only: terrain colours and how much soil and rock shows
+    look: { palette: tr.palette || null, bare: num(tr.bare, 0), cliffs: num(tr.cliffs, 0) },
+    mowing: normalizeMowing(h.mowing, course.mowing, U, where, warnings),
+    sky: checkSky(own.sky, where, warnings),
   };
 }
 
@@ -529,6 +628,7 @@ export class Hole {
     this.firmness = s.firmness;
     this.resolveWind();
     this.placeTrees();
+    this.placeRocks();
     this.placeStakes();
     this.buildTime = Date.now() - t0;
   }
@@ -656,7 +756,7 @@ export class Hole {
     const T = TREE_TYPES[type];
     const stretch = 0.85 + r() * 0.35;
     const z = this.height(x, y);
-    return {
+    const tree = {
       x, y, z, h, type,
       rot: r() * Math.PI * 2,
       tint: r(),
@@ -667,6 +767,8 @@ export class Hole {
       rx: T.rx * h * stretch,
       rz: T.rz * h,
     };
+    if (T.capsules) tree.capsules = placeCapsules(T.capsules, x, y, z, h, tree.rot);
+    return tree;
   }
 
   treeClear(x, y, buffer = 2) {
@@ -703,7 +805,7 @@ export class Hole {
     const sc = s.scenery;
     const dens = num(sc.treeDensity, 1);
     if (dens > 0) {
-      const types = (sc.types || ['oak', 'pine']).filter((t) => TREE_TYPES[t]);
+      const types = (sc.types || ['oak', 'pine']).filter(isType);
       const clearance = num(sc.clearance, 28) * this.course.U;
       const G = this.grid;
       const ext = 140;
@@ -725,6 +827,7 @@ export class Hole {
           if (++count > 2600) break outer;
         }
     }
+    this.placeUnderstory(trees);
     this.trees = trees;
     // spatial hash for collisions
     const cell = 12;
@@ -737,6 +840,59 @@ export class Hole {
     }
     this.treeCell = cell;
     this.treeMap = map;
+  }
+
+  // optional shrubs along forest edges (scenery.understory 0..1); own RNG, so other trees never move
+  placeUnderstory(trees) {
+    const sc = this.spec.scenery;
+    const amount = clamp(num(sc.understory, 0), 0, 1);
+    if (!amount) return;
+    const r = mulberry32(this.spec.terrain.seed * 6007 + 29);
+    const clearance = num(sc.clearance, 28) * this.course.U;
+    const R = TREE_TYPES.shrub.height;
+    for (let i = 0, n = trees.length; i < n; i++) {
+      const t = trees[i];
+      const pick = r(), a = r() * Math.PI * 2, d = t.rx + 0.5 + r() * 4, h = lerp(R[0], R[1], r());
+      if (pick >= amount || t.type === 'shrub') continue;
+      const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
+      if (this.treeClear(x, y, clearance)) trees.push(this.makeTree(x, y, 'shrub', h, r));
+    }
+  }
+
+  // Boulders (scenery.rocks). Solid ones collide as the sphere that is drawn; without "solid" they are
+  // kept to pebbles. Own RNG, so trees never move.
+  placeRocks() {
+    const sc = this.spec.scenery, opt = sc.rocks || {};
+    const density = num(opt.density, 0);
+    this.rocks = [];
+    this.hasRocks = false;
+    if (density <= 0) return;
+    const solid = opt.solid === true, U = this.course.U;
+    let [lo, hi] = Array.isArray(opt.size) ? [opt.size[0] * U, opt.size[1] * U] : [0.1, solid ? 1 : 0.12];
+    // collision only searches the neighbouring 12 m cells, so a bigger rock would be drawn but not hit
+    hi = Math.min(hi, solid ? MAX_ROCK_R : 0.12);
+    lo = Math.min(lo, hi);
+    const clear = solid ? Math.max(12, num(sc.clearance, 28) * U * 0.6) : 4;
+    const seed = this.spec.terrain.seed, r = mulberry32(seed * 3571 + 101);
+    const G = this.grid, sp = 12 / Math.sqrt(density);
+    outer: for (let y = G.minY; y < G.maxY; y += sp)
+      for (let x = G.minX; x < G.maxX; x += sp) {
+        const px = x + (r() - 0.5) * sp, py = y + (r() - 0.5) * sp, size = r(), yaw = r() * Math.PI * 2, tone = r();
+        if (!this.inGrid(px, py) || fbm(px / 45, py / 45, seed + 53, 3) < 0.08) continue;
+        const radius = lo + (hi - lo) * size * size;
+        if (!this.treeClear(px, py, clear + radius) || this.sample(this.m.fairwayBlur, px, py) > 0.02) continue;
+        const rock = { x: px, y: py, z: this.height(px, py) + radius * 0.35, r: radius, yaw, tone, rock: solid };
+        this.rocks.push(rock);
+        if (solid) this.addCollider({ ...rock, rx: radius, capsules: [{ a: [px, py, rock.z], b: [px, py, rock.z], r: radius, part: 'rock' }] });
+        if (this.rocks.length >= 500) break outer;
+      }
+  }
+
+  addCollider(o) {
+    const k = Math.floor(o.x / this.treeCell) + ',' + Math.floor(o.y / this.treeCell);
+    if (!this.treeMap.has(k)) this.treeMap.set(k, []);
+    this.treeMap.get(k).push(o);
+    this.hasRocks = true;
   }
 
   treesNear(x, y) {

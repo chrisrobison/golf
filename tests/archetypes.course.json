@@ -1,0 +1,28 @@
+{
+  "$schema": "../course.schema.json",
+  "name": "Archetype line-up",
+  "units": "meters",
+  "wind": { "speed": 8, "from": 270 },
+  "sky": { "sunAzimuth": 200, "sunElevation": 38 },
+  "terrain": { "undulation": 0, "surround": 0, "seed": 3 },
+  "scenery": { "treeDensity": 0 },
+  "holes": [
+    {
+      "par": 4,
+      "tee": [0, 0],
+      "pin": [0, 300],
+      "green": { "shape": { "type": "circle", "center": [0, 300], "radius": 14 } },
+      "fairways": [{ "type": "path", "points": [[0, 20, 30], [0, 270, 30]] }],
+      "trees": [
+        { "position": [-34, 80], "type": "oak", "height": 14 },
+        { "position": [-24, 80], "type": "pine", "height": 16 },
+        { "position": [-16, 80], "type": "poplar", "height": 16 },
+        { "position": [-7, 80], "type": "cypress", "height": 13 },
+        { "position": [6, 80], "type": "willow", "height": 12 },
+        { "position": [16, 80], "type": "palm", "height": 13 },
+        { "position": [23, 80], "type": "shrub", "height": 2.4 },
+        { "position": [29, 80], "type": "cactus", "height": 7 }
+      ]
+    }
+  ]
+}

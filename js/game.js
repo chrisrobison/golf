@@ -4,6 +4,10 @@ import { parseCourse, Hole, SURF } from './course.js';
 import { CLUBS, simulate, launchFromSwing, clubChart, surfaceParams, flatEnv, BALL_R } from './physics.js';
 import { Renderer } from './renderer.js';
 import { clamp, lerp, DEG, mulberry32 } from './math.js';
+import { composeSettings, loadChoice, saveChoice, autoDetect, deviceInfo } from './gfx/quality.js';
+import { Governor } from './gfx/adaptive.js';
+import { Diagnostics } from './diagnostics.js';
+import { Showcase } from './showcase.js';
 import { UI, METER_MIN, METER_MAX, scoreName, fmtToPar, YD, FT } from './ui.js';
 
 const DEFAULT_COURSE = 'courses/lantern-bay.json';
@@ -75,12 +79,17 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('view');
     this.ui = new UI(this);
+    this.qualityChoice = loadChoice(location.search);
+    this.device = deviceInfo();
+    this.autoLevel = autoDetect(this.device);
+    this.gfxOverrides = {};
     try {
-      this.renderer = new Renderer(this.canvas);
+      this.makeRenderer();
     } catch (e) {
       this.ui.loading(null, e.message);
       throw e;
     }
+    this.bindContext();
     this.sfx = new Sfx();
     this.skill = 0.93;
     this.chart = clubChart(this.skill);
@@ -99,6 +108,9 @@ class Game {
     this.timers = [];
     this.puttRangeIdx = 3;
     this.paused = false; // test hook: pause the loop and drive it with step()
+    this.fixedCam = null; // showcase camera: { eye, tgt } in plan metres
+    this.diag = new Diagnostics(this);
+    this.showcase = new Showcase(this);
     this.bindInput();
     // keep the round across page reloads when hosted with claude.hot (no-op elsewhere)
     const hot = window.claude?.hot;
@@ -111,6 +123,48 @@ class Game {
 
   get club() { return CLUBS[this.clubIdx]; }
 
+  // ---------------------------------------------------------------- graphics quality
+  get level() { return this.qualityChoice === 'auto' ? this.autoLevel : this.qualityChoice; }
+
+  makeRenderer() {
+    const settings = composeSettings(this.level, { search: location.search, auto: this.qualityChoice === 'auto', overrides: this.gfxOverrides });
+    this.renderer = new Renderer(this.canvas, settings);
+    this.governor = settings.adaptive ? new Governor(settings.targetMs) : null;
+  }
+
+  // apply new settings: every GPU object is rebuilt, the game state is untouched
+  rebuildRenderer() {
+    if (this.contextLost) return;
+    this.renderer.dispose();
+    this.makeRenderer();
+    if (this.hole) this.renderer.setHole(this.hole, this.course);
+  }
+
+  setQuality(choice) {
+    this.qualityChoice = choice;
+    saveChoice(choice);
+    this.rebuildRenderer();
+  }
+
+  bindContext() {
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      this.ui.toast('Graphics context lost', { sub: 'Waiting for the browser to restore it…', ms: 2500 });
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      try {
+        this.makeRenderer(); // the old objects died with the context
+        if (this.hole) this.renderer.setHole(this.hole, this.course);
+        this.ui.toast('Graphics restored', { ms: 1500 });
+      } catch (e) {
+        console.error(e);
+        this.ui.loading(null, 'Graphics could not be restored. Reload the page to carry on.');
+      }
+    });
+  }
+
   boot(d) {
     this.restore = d && d.v === 1 ? d : null;
     this.loadDefault(false);
@@ -118,6 +172,7 @@ class Game {
 
   hotState() {
     if (!this.course || !this.hole) return {};
+    if (this.unscored) return { v: 1, holeIndex: this.holeIndex, scores: this.scores, strokes: 0, putts: 0, ball: null, lie: null, done: false };
     const mid = (this.phase === 'flight' || this.phase === 'settle') && this.shot;
     return {
       v: 1,
@@ -139,8 +194,11 @@ class Game {
       try {
         const saved = localStorage.getItem(STORE_KEY);
         if (saved && !new URLSearchParams(location.search).get('course')) {
-          this.loadCourseText(saved, 'your saved course', true);
-          if (this.course) return;
+          if (this.loadCourseText(saved, 'your saved course', true)) return;
+          // keep a copy (editing the sample course overwrites the slot) and say so once a hole is up
+          localStorage.setItem(STORE_KEY + '.unreadable', saved);
+          this.savedFailed = true;
+          this.restore = null;
         }
       } catch {}
     }
@@ -163,7 +221,8 @@ class Game {
     } catch (e) {
       if (!this.course) this.ui.loading(null, `${name}: ${e.message}`);
       else this.ui.toast('Course not loaded', { kind: 'bad', sub: e.message, ms: 5000 });
-      return;
+      this.loadError = e.message;
+      return false;
     }
     if (!quiet) {
       try { localStorage.setItem(STORE_KEY, JSON.stringify(course.raw)); } catch {}
@@ -172,6 +231,7 @@ class Game {
     if (course.warnings.length) console.warn(course.warnings.join('\n'));
     this.ui.closeAll();
     this.startCourse(course);
+    return true;
   }
 
   applyRawCourse(raw, keepHole) {
@@ -227,9 +287,14 @@ class Game {
       try {
         this.holeIndex = i;
         const hole = (this.hole = new Hole(this.course, i));
-        this.renderer.setHole(hole, this.course);
+        if (!this.contextLost) this.renderer.setHole(hole, this.course);
         this.ui.setHole(hole);
         this.ui.clearToasts();
+        this.unscored = false;
+        if (this.savedFailed) {
+          this.savedFailed = false;
+          this.ui.toast('Your saved course could not be loaded', { kind: 'bad', sub: `It is still saved. ${this.loadError}`, ms: 15000 });
+        }
         this.ball = { x: hole.tee.x, y: hole.tee.y, z: hole.tee.z };
         this.lie = SURF.TEE;
         this.strokes = 0;
@@ -336,6 +401,8 @@ class Game {
       case 'm': this.aerial = !this.aerial; break;
       case 'c': this.ui.showCard(false); break;
       case 'h': case '?': this.ui.openModal('help'); break;
+      case '`': this.diag.toggle(); break;
+      case 'g': this.showcase.toggle(); break;
       case 'n': this.sfx.on = !this.sfx.on; this.ui.toast(this.sfx.on ? 'Sound on' : 'Sound off', { ms: 1200 }); break;
     }
   }
@@ -526,12 +593,14 @@ class Game {
     if (this.phase === 'aim') {
       if (this.previewDirty) this.updatePreview();
       this.phase = 'swing';
+      this.last = performance.now(); // the meter counts from the press, not from the previous frame
       this.meterState = { stage: 'power', pos: 0, power: 0 };
       return;
     }
     if (this.phase === 'swing') {
       const m = this.meterState;
-      if (m.stage === 'power') { m.power = Math.max(0.02, m.pos); m.stage = 'accuracy'; }
+      // power is the value on screen; the return swing is only charged for time after this press
+      if (m.stage === 'power') { m.power = Math.max(0.02, m.pos); m.stage = 'accuracy'; this.last = performance.now(); }
       else if (m.stage === 'accuracy') this.hit(m.pos);
     }
   }
@@ -634,7 +703,7 @@ class Game {
         if (ev.surface === SURF.SAND) this.sfx.sand(); else this.sfx.land(ev.speed);
         break;
       case 'bounce': this.sfx.land(ev.speed * 0.6); break;
-      case 'tree': this.sfx.tree(); this.ui.toast(ev.part === 'trunk' ? 'Off the trunk!' : 'Into the branches', { kind: 'bad', ms: 1500 }); break;
+      case 'tree': this.sfx.tree(); this.ui.toast(ev.part === 'rock' ? 'Off the rocks!' : ev.part === 'trunk' ? 'Off the trunk!' : 'Into the branches', { kind: 'bad', ms: 1500 }); break;
       case 'water': this.sfx.splash(); this.splash = { x: ev.x, y: ev.y, t: this.time }; this.ballVisible = false; break;
       case 'holed': this.sfx.cup(); break;
       case 'lip': this.ui.toast('Lipped out!', { kind: 'bad', ms: 1500 }); break;
@@ -724,6 +793,7 @@ class Game {
 
   recordHole(pickedUp) {
     this.phase = 'holed';
+    if (this.unscored) return;
     this.scores[this.holeIndex] = { strokes: this.strokes, putts: this.putts, done: true, pickedUp };
   }
 
@@ -767,6 +837,10 @@ class Game {
   updateCamera(dt) {
     const cam = this.cam, h = this.hole;
     if (!h) return;
+    if (this.fixedCam) {
+      cam.eye = this.fixedCam.eye.slice(); cam.tgt = this.fixedCam.tgt.slice();
+      return;
+    }
     let des = null, k = 4, kt = 6;
     if (this.phase === 'flyover') {
       cam.eye = this.fly.eye; cam.tgt = this.fly.tgt;
@@ -809,21 +883,38 @@ class Game {
     this.draw();
   }
 
+  // game time follows the clock even when frames are slow: a long frame is simulated in short steps,
+  // so the swing meter keeps its speed. A gap over a second is a pause (hidden tab), not a slow frame.
+  advance(seconds) {
+    let left = seconds > 1 ? 0.05 : Math.max(0, seconds);
+    while (left > 1e-6) {
+      const dt = Math.min(left, 0.05);
+      left -= dt;
+      this.time += dt;
+      this.update(dt, left <= 1e-6);
+    }
+  }
+
   frame(now) {
-    const dt = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now;
-    if (this.paused) { requestAnimationFrame((t) => this.frame(t)); return; }
-    this.time += dt;
+    const elapsed = Math.max(0, now - this.last), interval = now - (this.prevFrame ?? now);
+    this.prevFrame = now;
+    // a frame timestamp can predate a press handled just before it, so never move the clock backwards
+    this.last = Math.max(now, this.last);
+    requestAnimationFrame((t) => this.frame(t));
+    if (this.paused || this.contextLost) return;
+    const t0 = performance.now();
     try {
-      this.update(dt);
+      this.advance(elapsed / 1000);
       this.draw();
     } catch (e) {
       console.error(e);
     }
-    requestAnimationFrame((t) => this.frame(t));
+    if (this.governor && this.hole && this.phase !== 'loading' && !document.hidden && this.governor.sample(interval)) this.renderer.shed = this.governor.state;
+    this.diag.sample(interval, performance.now() - t0);
   }
 
-  update(dt) {
+  // last: false for all but the final step of a long frame, so the aim preview is simulated once
+  update(dt, last = true) {
     if (!this.hole || this.phase === 'loading') return;
     if (this.phase === 'flyover') this.updateFlyover(dt);
     if (this.phase === 'aim' && !this.ui.anyModal()) {
@@ -837,7 +928,7 @@ class Game {
         this.aim += (right ? 1 : -1) * rate * dt;
         this.previewDirty = true;
       } else this.aimHold = 0;
-      if (this.previewDirty) this.updatePreview();
+      if (this.previewDirty && last) this.updatePreview();
     }
     if (this.phase === 'swing') this.updateMeter(dt);
     if (this.phase === 'flight') this.updateFlight(dt);
@@ -849,7 +940,7 @@ class Game {
 
   draw() {
     const h = this.hole;
-    if (!h || this.phase === 'loading') return;
+    if (!h || this.phase === 'loading' || this.contextLost) return;
     const r = this.renderer;
     const cam = this.cam;
     r.setCamera(cam.eye, cam.tgt, 50);
@@ -858,13 +949,15 @@ class Game {
     if (inFlight && this.ballPos) ball = this.ballPos;
     else ball = { x: this.ball.x, y: this.ball.y, z: this.ball.z + BALL_R };
     const gz = h.height(ball.x, ball.y);
-    const sky = this.course.sky;
+    const sky = this.renderer.sky;
     const az = sky.sunAzimuth * DEG, el = clamp(sky.sunElevation, 8, 80) * DEG;
     const hag = Math.max(0, ball.z - BALL_R - gz);
     const k = hag / Math.tan(el);
     const shadow = { x: ball.x - Math.sin(az) * k, y: ball.y - Math.cos(az) * k, z: gz, h: hag };
     const showTarget = (this.phase === 'aim' || this.phase === 'swing') && this.preview && !this.club.putter;
     r.render({
+      // lets the renderer prepare the address view while the flyover is still running
+      prefetch: this.phase === 'flyover' ? this.addressCam().eye : null,
       time: this.time,
       ball,
       ballVisible: this.ballVisible && this.phase !== 'flyover',
@@ -873,6 +966,8 @@ class Game {
       splash: this.splash,
       target: showTarget ? { x: this.preview.x, y: this.preview.y, z: this.preview.z, r: 2.5 } : null,
       grid: this.gridAlpha,
+      putting: !!this.club.putter,
+      aimDir: this.phase === 'aim' || this.phase === 'swing' ? [Math.sin(this.aim), Math.cos(this.aim)] : null,
     });
     this.drawHud(ball);
   }

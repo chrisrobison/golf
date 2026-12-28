@@ -16,20 +16,46 @@
     "firmness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
     "outOfBoundsMargin": { "type": "number", "minimum": 5, "default": 50 },
     "wind": { "$ref": "#/$defs/wind" },
-    "sky": {
-      "type": "object",
-      "properties": {
-        "sunAzimuth": { "type": "number", "description": "Compass bearing of the sun (deg)" },
-        "sunElevation": { "type": "number", "minimum": 8, "maximum": 80 },
-        "clouds": { "type": "number", "minimum": 0, "maximum": 1 },
-        "haze": { "type": "number", "minimum": 0, "maximum": 1 }
-      }
-    },
+    "biome": { "$ref": "#/$defs/biome" },
+    "sky": { "$ref": "#/$defs/sky" },
+    "mowing": { "$ref": "#/$defs/mowing" },
     "terrain": { "$ref": "#/$defs/terrain" },
     "scenery": { "$ref": "#/$defs/scenery" },
     "holes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/hole" } }
   },
   "$defs": {
+    "biome": { "enum": ["temperate-parkland", "california-coastal", "scottish-links", "sonoran-desert", "alpine-mountain"], "description": "Built-in look (biomes/*.json). Values in terrain, sky, wind and scenery override it." },
+    "rgb": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 4 }, "minItems": 3, "maxItems": 3, "description": "Linear RGB" },
+    "sky": {
+      "type": "object",
+      "properties": {
+        "preset": { "enum": ["clear-midday", "golden-hour", "overcast", "morning-mist", "coastal-fog", "dramatic-cloudy"], "description": "Starting values; anything else set here overrides them" },
+        "overcast": { "type": "number", "minimum": 0, "maximum": 1, "description": "Replaces direct sun with grey sky light" },
+        "cloudShadow": { "type": "number", "minimum": 0, "maximum": 0.8, "default": 0.28 },
+        "fog": {
+          "type": "object",
+          "properties": {
+            "color": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 4 }, "minItems": 3, "maxItems": 3, "description": "Linear RGB; omit to take the colour from the sky" },
+            "density": { "type": "number", "minimum": 0, "maximum": 0.05, "description": "Per metre" },
+            "height": { "type": "number", "minimum": 1, "description": "Height over which fog thins, course units" },
+            "start": { "type": "number", "minimum": 0, "description": "Clear distance before fog begins, course units" }
+          }
+        },
+        "zenith": { "$ref": "#/$defs/rgb" },
+        "horizon": { "$ref": "#/$defs/rgb" },
+        "cloudLit": { "$ref": "#/$defs/rgb" },
+        "cloudDark": { "$ref": "#/$defs/rgb" },
+        "shadowStrength": { "type": "number", "minimum": 0, "maximum": 1, "description": "Darkness of cast shadows; defaults lower under overcast skies" },
+        "fogSky": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "sunAzimuth": { "type": "number", "description": "Compass bearing of the sun (deg)" },
+        "sunElevation": { "type": "number", "minimum": 8, "maximum": 80 },
+        "clouds": { "type": "number", "minimum": 0, "maximum": 1 },
+        "haze": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sunIntensity": { "type": "number", "minimum": 0, "maximum": 3, "default": 1, "description": "Multiplier on direct sunlight" },
+        "sunColor": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 4 }, "minItems": 3, "maxItems": 3, "description": "Linear RGB tint of direct sunlight" },
+        "exposure": { "type": "number", "minimum": 0.25, "maximum": 3, "default": 1 }
+      }
+    },
     "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
     "pathPoint": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] or [x, y, width]" },
     "shape": {
@@ -52,6 +78,16 @@
         }
       ]
     },
+    "mowing": {
+      "type": "object",
+      "description": "Mowing patterns. Appearance only; no effect on play.",
+      "properties": {
+        "fairway": { "enum": ["none", "stripes", "checkerboard", "curved"], "default": "stripes" },
+        "green": { "enum": ["none", "crosshatch", "stripes"], "default": "crosshatch" },
+        "width": { "type": "number", "exclusiveMinimum": 0, "description": "Width of one fairway mowing band, in course units" },
+        "angle": { "type": "number", "default": 0, "description": "Fairway pattern rotation, degrees clockwise from the line of play" }
+      }
+    },
     "wind": {
       "type": "object",
       "properties": {
@@ -69,6 +105,9 @@
         },
         "undulation": { "type": "number", "minimum": 0 },
         "surround": { "type": "number" },
+        "palette": { "type": "object", "additionalProperties": false, "description": "Terrain and water colours; foliage multiplies leaf colours", "properties": { "rough": { "$ref": "#/$defs/rgb" }, "roughAlt": { "$ref": "#/$defs/rgb" }, "deep": { "$ref": "#/$defs/rgb" }, "dry": { "$ref": "#/$defs/rgb" }, "firstCut": { "$ref": "#/$defs/rgb" }, "fairway": { "$ref": "#/$defs/rgb" }, "tee": { "$ref": "#/$defs/rgb" }, "fringe": { "$ref": "#/$defs/rgb" }, "green": { "$ref": "#/$defs/rgb" }, "sand": { "$ref": "#/$defs/rgb" }, "soil": { "$ref": "#/$defs/rgb" }, "rock": { "$ref": "#/$defs/rgb" }, "waterShallow": { "$ref": "#/$defs/rgb" }, "waterDeep": { "$ref": "#/$defs/rgb" }, "foliage": { "$ref": "#/$defs/rgb" } } },
+        "bare": { "type": "number", "minimum": 0, "maximum": 1, "description": "Share of open soil in the rough" },
+        "cliffs": { "type": "number", "minimum": 0, "maximum": 1, "description": "Exposed rock on steep slopes" },
         "seed": { "type": "integer" }
       }
     },
@@ -76,14 +115,21 @@
       "type": "object",
       "properties": {
         "treeDensity": { "type": "number", "minimum": 0 },
+        "understory": { "type": "number", "minimum": 0, "maximum": 1, "description": "Shrubs along forest edges; off by default" },
         "clearance": { "type": "number", "minimum": 0 },
-        "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar"] } }
+        "groundCover": { "type": "number", "minimum": 0, "maximum": 1, "description": "Tufts and flowers in the rough; 0.5 is the default look" },
+        "grass": { "type": "object", "additionalProperties": false, "properties": { "height": { "type": "number", "minimum": 0, "maximum": 3, "description": "Long grass height multiplier" }, "density": { "type": "number", "minimum": 0, "maximum": 2, "description": "Long grass density, thinned below 1" }, "dryness": { "type": "number", "minimum": 0, "maximum": 3, "description": "Straw colour strength" } } },
+        "rocks": { "type": "object", "additionalProperties": false, "properties": { "density": { "type": "number", "minimum": 0, "maximum": 3, "description": "Boulders off the line of play; 0 is none" }, "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2, "description": "Smallest and largest radius, course units" }, "solid": { "type": "boolean", "description": "Rocks stop the ball; otherwise they are limited to 0.12 m pebbles" } } },
+        "distant": { "type": "object", "additionalProperties": false, "properties": { "type": { "enum": ["none", "hills", "forest", "mountains", "desert", "coast", "dunes"] }, "bearing": { "type": "number", "description": "Direction of the sea for coast and dunes (deg)" } } },
+        "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar", "cypress", "willow", "palm", "shrub", "cactus"] } }
       }
     },
     "hole": {
       "type": "object",
       "required": ["tee", "pin", "green"],
       "properties": {
+        "biome": { "$ref": "#/$defs/biome" },
+        "sky": { "$ref": "#/$defs/sky", "description": "Overrides the course sky for this hole" },
         "number": { "type": "integer" },
         "name": { "type": "string" },
         "par": { "type": "integer", "minimum": 3, "maximum": 6 },
@@ -126,7 +172,7 @@
           "items": {
             "oneOf": [
               { "$ref": "#/$defs/point" },
-              { "type": "object", "required": ["position"], "properties": { "position": { "$ref": "#/$defs/point" }, "type": { "enum": ["oak", "pine", "poplar"] }, "height": { "type": "number" } } }
+              { "type": "object", "required": ["position"], "properties": { "position": { "$ref": "#/$defs/point" }, "type": { "enum": ["oak", "pine", "poplar", "cypress", "willow", "palm", "shrub", "cactus"] }, "height": { "type": "number" } } }
             ]
           }
         },
@@ -137,7 +183,7 @@
             "properties": {
               "shape": { "$ref": "#/$defs/shape" },
               "spacing": { "type": "number", "minimum": 3 },
-              "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar"] } },
+              "types": { "type": "array", "items": { "enum": ["oak", "pine", "poplar", "cypress", "willow", "palm", "shrub", "cactus"] } },
               "height": { "$ref": "#/$defs/point" },
               "seed": { "type": "integer" }
             }
@@ -151,7 +197,8 @@
         "wind": { "$ref": "#/$defs/wind" },
         "firmness": { "type": "number", "minimum": 0, "maximum": 1 },
         "greenSpeed": { "type": "number" },
-        "scenery": { "$ref": "#/$defs/scenery" }
+        "scenery": { "$ref": "#/$defs/scenery" },
+        "mowing": { "$ref": "#/$defs/mowing" }
       }
     }
   }

@@ -1,0 +1,1176 @@
+{
+ "seed": 12345,
+ "holes": [
+  {
+   "number": 1,
+   "grid": [
+    571,
+    1314,
+    0.41649,
+    -118.36403,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    2.0788
+   ],
+   "pin": [
+    2.7432,
+    354.7872,
+    2.82512
+   ],
+   "yardage": 354.7978,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [],
+   "heights": "4a94b1c0ef100de5",
+   "heightSamples": [
+    2.39287,
+    2.28113,
+    2.07315,
+    2.7343,
+    1.75747,
+    2.04562,
+    1.8108,
+    2.13591,
+    2.21059,
+    2.41549,
+    1.94055,
+    2.55466,
+    4.33628,
+    3.14924,
+    2.62359,
+    2.70664,
+    6.43352,
+    3.09171,
+    2.69824,
+    2.95818,
+    1.51462,
+    2.45622,
+    2.26436,
+    2.37614,
+    2.57453
+   ],
+   "normals": "85b97d7c36d6861b",
+   "surfaces": "3c3b7de48b190e59",
+   "surfaceCounts": {
+    "Out of bounds": 4422,
+    "Rough": 2946,
+    "Tee": 8,
+    "First cut": 86,
+    "Fairway": 561,
+    "Bunker": 32,
+    "Fringe": 7,
+    "Green": 38
+   },
+   "treeCount": 2108,
+   "trees": "df541508a086491f",
+   "stakeCount": 54,
+   "stakes": "4f73004b6a840cdf",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      -17.17751,
+      241.56285,
+      2.72558
+     ],
+     "apex": 25.38812,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      13.66347,
+      162.21165,
+      2.29208
+     ],
+     "apex": 14.4691,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -51.70376,
+      131.69775,
+      2.82054
+     ],
+     "apex": 19.15112,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      18.96389,
+      65.68566,
+      2.23667
+     ],
+     "apex": 11.00502,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "holed",
+     "rest": [
+      2.7432,
+      354.7872,
+      2.82403
+     ]
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "grid": [
+    705,
+    900,
+    0.4,
+    -142.12286,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    2.9932
+   ],
+   "pin": [
+    -3.6576,
+    156.3624,
+    1.15471
+   ],
+   "yardage": 156.40517,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [
+    0.5014
+   ],
+   "heights": "6980afd2bb7c9534",
+   "heightSamples": [
+    3.64383,
+    2.74186,
+    1.80403,
+    2.8213,
+    2.49051,
+    2.23704,
+    2.35121,
+    2.09708,
+    2.48312,
+    1.61271,
+    1.75796,
+    -0.8702,
+    1.4333,
+    1.59627,
+    -0.8702,
+    1.33495,
+    1.44691,
+    1.15697,
+    1.71702,
+    1.96449,
+    1.41772,
+    1.66836,
+    1.55335,
+    1.65773,
+    2.00192
+   ],
+   "normals": "dcbcc18c5e5c5376",
+   "surfaces": "45f963135537cf9d",
+   "surfaceCounts": {
+    "Out of bounds": 4940,
+    "Rough": 2576,
+    "Tee": 6,
+    "Water": 513,
+    "Fringe": 10,
+    "Green": 39,
+    "Bunker": 16
+   },
+   "treeCount": 2254,
+   "trees": "d698f2440ca1dab5",
+   "stakeCount": 36,
+   "stakes": "f22090294ae080fa",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -17.49616,
+      212.54044,
+      1.18417
+     ],
+     "apex": 25.23698,
+     "events": "tree,tree,tree,land"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      8.26061,
+      165.29422,
+      1.44211
+     ],
+     "apex": 14.38093,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -57.51244,
+      133.77288,
+      0.88015
+     ],
+     "apex": 19.04666,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "water",
+     "surface": null,
+     "rest": [
+      17.73858,
+      69.86742,
+      -0.8702
+     ],
+     "apex": 10.96613,
+     "events": "water"
+    },
+    {
+     "club": "PT",
+     "outcome": "rest",
+     "rest": [
+      -3.5604,
+      157.04366,
+      1.16382
+     ]
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "grid": [
+    724,
+    1037,
+    0.63237,
+    -332.6508,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    1.1644
+   ],
+   "pin": [
+    -146.304,
+    462.6864,
+    1.86456
+   ],
+   "yardage": 506.31194,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [
+    1.12642
+   ],
+   "heights": "5247bbbc9e694075",
+   "heightSamples": [
+    2.20089,
+    1.45841,
+    0.93228,
+    1.27009,
+    1.03299,
+    1.21602,
+    1.10651,
+    1.14462,
+    1.24891,
+    1.48871,
+    0.62181,
+    1.57174,
+    1.50069,
+    1.69752,
+    1.67983,
+    1.70497,
+    1.31943,
+    1.84261,
+    1.73926,
+    1.43035,
+    2.18859,
+    1.53815,
+    1.80933,
+    2.36761,
+    2.08655
+   ],
+   "normals": "313762e464278065",
+   "surfaces": "edd8bbaddfc3bc72",
+   "surfaceCounts": {
+    "Out of bounds": 5489,
+    "Rough": 2078,
+    "Tee": 3,
+    "First cut": 67,
+    "Fairway": 368,
+    "Bunker": 17,
+    "Water": 56,
+    "Fringe": 6,
+    "Green": 16
+   },
+   "treeCount": 2942,
+   "trees": "af307c0cd1d9cbc7",
+   "stakeCount": 76,
+   "stakes": "d3fc683d621c3dfc",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Bunker",
+     "rest": [
+      -19.97481,
+      240.76371,
+      0.95075
+     ],
+     "apex": 25.35523,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      12.6677,
+      163.31374,
+      1.00612
+     ],
+     "apex": 14.44873,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -53.63822,
+      133.84722,
+      0.91516
+     ],
+     "apex": 19.126,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      18.45622,
+      65.87417,
+      1.3546
+     ],
+     "apex": 10.99524,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "rest",
+     "rest": [
+      -145.90024,
+      463.28108,
+      1.86727
+     ]
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "grid": [
+    575,
+    1306,
+    0.40411,
+    -115.62431,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    0.25
+   ],
+   "pin": [
+    -2.7432,
+    337.4136,
+    11.08253
+   ],
+   "yardage": 337.42475,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [],
+   "heights": "12f1c3e9ab41ac84",
+   "heightSamples": [
+    4.62179,
+    2.50119,
+    1.60867,
+    3.48066,
+    1.15171,
+    0.88547,
+    4.69139,
+    3.77711,
+    4.02265,
+    6.28629,
+    5.23579,
+    5.60908,
+    7.07221,
+    6.96315,
+    6.4328,
+    10.54745,
+    8.89505,
+    8.71411,
+    10.85975,
+    9.88052,
+    10.2844,
+    9.88971,
+    9.89697,
+    9.6679,
+    10.18206
+   ],
+   "normals": "3d4f3ba22de95e91",
+   "surfaces": "240119837cf5da3c",
+   "surfaceCounts": {
+    "Out of bounds": 4434,
+    "Rough": 2962,
+    "Tee": 4,
+    "First cut": 78,
+    "Fairway": 556,
+    "Bunker": 24,
+    "Fringe": 9,
+    "Green": 33
+   },
+   "treeCount": 2468,
+   "trees": "773cef4145e31bbe",
+   "stakeCount": 52,
+   "stakes": "37f453cb30f9de4c",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Bunker",
+     "rest": [
+      -15.38025,
+      216.06748,
+      6.38232
+     ],
+     "apex": 25.36585,
+     "events": "land,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      11.09822,
+      155.98589,
+      5.52834
+     ],
+     "apex": 14.44564,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -50.45133,
+      125.74896,
+      5.71683
+     ],
+     "apex": 19.13392,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      17.49081,
+      62.84406,
+      2.69298
+     ],
+     "apex": 10.98184,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "holed",
+     "rest": [
+      -2.7432,
+      337.4136,
+      11.08127
+     ]
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "grid": [
+    740,
+    856,
+    0.4,
+    -148.8136,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    3.9076
+   ],
+   "pin": [
+    3.6576,
+    132.588,
+    1.41754
+   ],
+   "yardage": 132.63844,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [
+    0.41659
+   ],
+   "heights": "b58acc4e9c6afe3f",
+   "heightSamples": [
+    4.25144,
+    3.94937,
+    3.05357,
+    3.15025,
+    3.00951,
+    3.29747,
+    3.44354,
+    2.77058,
+    3.49876,
+    2.34225,
+    2.26975,
+    2.32815,
+    2.00814,
+    1.97879,
+    -1.22933,
+    2.33763,
+    2.18414,
+    -1.22933,
+    1.93724,
+    1.77138,
+    1.37335,
+    2.32893,
+    1.96457,
+    2.07145,
+    2.44604
+   ],
+   "normals": "079a3ddfd1d895b5",
+   "surfaces": "5d17deda81cbb39a",
+   "surfaceCounts": {
+    "Out of bounds": 5290,
+    "Rough": 2461,
+    "Tee": 6,
+    "Water": 299,
+    "Fringe": 10,
+    "Green": 34
+   },
+   "treeCount": 1942,
+   "trees": "f460c548836eff8a",
+   "stakeCount": 35,
+   "stakes": "b46514c7fe0ff67e",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "ob",
+     "surface": "Out of bounds",
+     "rest": [
+      -9.40928,
+      228.77549,
+      2.30443
+     ],
+     "apex": 25.44286,
+     "events": "land,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "water",
+     "surface": null,
+     "rest": [
+      16.28308,
+      153.71698,
+      -1.22933
+     ],
+     "apex": 14.50947,
+     "events": "water"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -50.78959,
+      136.30733,
+      2.13049
+     ],
+     "apex": 19.18322,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      20.80434,
+      67.58975,
+      2.05311
+     ],
+     "apex": 11.03402,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "holed",
+     "rest": [
+      3.6576,
+      132.588,
+      1.41701
+     ]
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "grid": [
+    566,
+    1327,
+    0.53499,
+    -108.1656,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    0.25
+   ],
+   "pin": [
+    32.9184,
+    518.4648,
+    1.98607
+   ],
+   "yardage": 520.52656,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [
+    -0.77589
+   ],
+   "heights": "fc0cabed43d5c7be",
+   "heightSamples": [
+    1.28809,
+    0.44234,
+    -0.29597,
+    0.31671,
+    0.06769,
+    0.3081,
+    -0.05389,
+    0.49732,
+    0.26519,
+    0.25375,
+    0.55418,
+    1.1295,
+    0.39783,
+    0.71363,
+    1.68862,
+    1.72817,
+    1.44045,
+    1.88274,
+    1.87177,
+    1.22109,
+    1.66125,
+    2.23674,
+    1.96093,
+    1.82936,
+    2.44821
+   ],
+   "normals": "820204da45e3ba6c",
+   "surfaces": "b19775de66126e61",
+   "surfaceCounts": {
+    "Out of bounds": 4407,
+    "Rough": 2681,
+    "Tee": 3,
+    "First cut": 77,
+    "Fairway": 549,
+    "Water": 344,
+    "Bunker": 12,
+    "Green": 22,
+    "Fringe": 5
+   },
+   "treeCount": 2601,
+   "trees": "3a8afcacbd460ab8",
+   "stakeCount": 72,
+   "stakes": "0f3f723c667558f7",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "First cut",
+     "rest": [
+      -17.19225,
+      237.7738,
+      0.9667
+     ],
+     "apex": 25.35684,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      12.32824,
+      162.83874,
+      0.21762
+     ],
+     "apex": 14.44952,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -53.84272,
+      133.37934,
+      -0.19143
+     ],
+     "apex": 19.1287,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      18.5775,
+      66.23332,
+      0.20787
+     ],
+     "apex": 10.99485,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "holed",
+     "rest": [
+      32.9184,
+      518.4648,
+      1.9854
+     ]
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "grid": [
+    662,
+    1133,
+    0.4974,
+    -116.00904,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    1.1644
+   ],
+   "pin": [
+    106.0704,
+    370.332,
+    0.47131
+   ],
+   "yardage": 402.13864,
+   "wind": [
+    13,
+    270
+   ],
+   "waterLevels": [],
+   "heights": "71e50145a61b5711",
+   "heightSamples": [
+    1.83195,
+    1.54713,
+    0.76704,
+    0.8955,
+    0.81894,
+    0.99397,
+    1.09122,
+    0.47117,
+    0.87038,
+    0.71515,
+    0.35238,
+    0.34286,
+    0.45815,
+    0.05523,
+    0.57128,
+    0.58083,
+    0.18873,
+    0.63011,
+    0.62019,
+    0.39825,
+    0.60219,
+    -0.04215,
+    0.77046,
+    0.79,
+    0.77752
+   ],
+   "normals": "4409f661457115b6",
+   "surfaces": "82f726e9c6227538",
+   "surfaceCounts": {
+    "Out of bounds": 5260,
+    "Rough": 2282,
+    "Tee": 3,
+    "First cut": 51,
+    "Fairway": 459,
+    "Bunker": 15,
+    "Fringe": 8,
+    "Green": 22
+   },
+   "treeCount": 2749,
+   "trees": "8d6ad5c20269e709",
+   "stakeCount": 58,
+   "stakes": "8120f38897d6bf0c",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      27.61383,
+      237.22667,
+      0.52573
+     ],
+     "apex": 26.77697,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      37.049,
+      150.63238,
+      0.50083
+     ],
+     "apex": 14.82809,
+     "events": "land,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -27.34727,
+      127.64066,
+      0.25377
+     ],
+     "apex": 21.54219,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      30.01012,
+      63.65935,
+      0.71386
+     ],
+     "apex": 10.51757,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "rest",
+     "rest": [
+      105.57646,
+      372.34658,
+      0.44834
+     ]
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "grid": [
+    570,
+    1229,
+    0.4,
+    -120.51,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    2.0788
+   ],
+   "pin": [
+    -11.8872,
+    299.0088,
+    1.83628
+   ],
+   "yardage": 299.245,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [],
+   "heights": "0538d9a0aedf9177",
+   "heightSamples": [
+    2.53494,
+    1.70295,
+    1.37182,
+    0.99516,
+    2.3686,
+    1.51596,
+    2.25838,
+    1.1945,
+    2.26786,
+    2.35504,
+    1.27928,
+    1.89864,
+    1.5375,
+    2.07808,
+    1.65469,
+    1.48091,
+    0.64246,
+    1.06347,
+    2.05396,
+    1.60361,
+    1.23152,
+    1.56484,
+    1.34526,
+    1.48902,
+    1.83794
+   ],
+   "normals": "bea7265ccaa44001",
+   "surfaces": "ca7a3ed2a5d038dc",
+   "surfaceCounts": {
+    "Out of bounds": 4395,
+    "Rough": 3035,
+    "Tee": 4,
+    "First cut": 76,
+    "Fairway": 478,
+    "Bunker": 21,
+    "Fringe": 13,
+    "Green": 78
+   },
+   "treeCount": 1385,
+   "trees": "97a127161fce2f4e",
+   "stakeCount": 49,
+   "stakes": "d465e3a54c9d24db",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -25.43453,
+      232.70038,
+      0.76037
+     ],
+     "apex": 25.21559,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      6.03978,
+      164.2039,
+      1.79416
+     ],
+     "apex": 14.36091,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -58.62323,
+      131.63545,
+      1.46941
+     ],
+     "apex": 19.03557,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      16.09013,
+      66.85474,
+      2.04708
+     ],
+     "apex": 10.94153,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "rest",
+     "rest": [
+      -11.51721,
+      299.1075,
+      1.83017
+     ]
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "grid": [
+    631,
+    1190,
+    0.51974,
+    -209.24966,
+    -90.292
+   ],
+   "tee": [
+    0,
+    0,
+    7.5652
+   ],
+   "pin": [
+    -42.0624,
+    408.7368,
+    1.01629
+   ],
+   "yardage": 413.88776,
+   "wind": [
+    11.81755,
+    110.43082
+   ],
+   "waterLevels": [
+    0.29409
+   ],
+   "heights": "04f553de03b579b2",
+   "heightSamples": [
+    5.2382,
+    6.59709,
+    4.96847,
+    4.21872,
+    6.4967,
+    4.87412,
+    3.81812,
+    3.0332,
+    3.47123,
+    1.99753,
+    1.65991,
+    1.43779,
+    2.03295,
+    0.34047,
+    0.75122,
+    2.09063,
+    1.32283,
+    0.96326,
+    0.96622,
+    1.19657,
+    1.06629,
+    1.41662,
+    0.93936,
+    0.63975,
+    1.94302
+   ],
+   "normals": "a137118a6ae77261",
+   "surfaces": "751bd3d1ca46fdd0",
+   "surfaceCounts": {
+    "Out of bounds": 4966,
+    "Rough": 2404,
+    "Tee": 3,
+    "First cut": 66,
+    "Fairway": 430,
+    "Bunker": 15,
+    "Water": 186,
+    "Fringe": 8,
+    "Green": 22
+   },
+   "treeCount": 2601,
+   "trees": "0692ff9337c4ebf4",
+   "stakeCount": 64,
+   "stakes": "30c8d25953d4d312",
+   "shots": [
+    {
+     "club": "DR",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      -20.0221,
+      248.85139,
+      0.19527
+     ],
+     "apex": 25.30793,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "4I",
+     "outcome": "rest",
+     "surface": "Fairway",
+     "rest": [
+      11.95253,
+      172.22012,
+      1.598
+     ],
+     "apex": 14.42721,
+     "events": "land,bounce,bounce"
+    },
+    {
+     "club": "7I",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      -55.05522,
+      135.46476,
+      2.89812
+     ],
+     "apex": 19.08518,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PW",
+     "outcome": "rest",
+     "surface": "Rough",
+     "rest": [
+      19.20663,
+      70.65642,
+      3.51003
+     ],
+     "apex": 11.00136,
+     "events": "land,bounce"
+    },
+    {
+     "club": "PT",
+     "outcome": "rest",
+     "rest": [
+      -41.68368,
+      409.73392,
+      1.01902
+     ]
+    }
+   ]
+  }
+ ]
+}

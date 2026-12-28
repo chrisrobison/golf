@@ -137,6 +137,15 @@
   #editor textarea { width: 100%; height: 46vh; background: #0b100c; color: #d9f2d9; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12.5px/1.45 var(--mono); resize: vertical; tab-size: 2; }
   #editor-error { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 6px; white-space: pre-wrap; }
   .muted { color: var(--muted); }
+  select, input[type=range] { font: inherit; color: var(--text); background: #1d271f; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  .devpanel { position: fixed; z-index: 8; background: rgba(10,15,11,.9); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 12px/1.5 var(--mono); max-height: 70vh; overflow: auto; }
+  .devpanel h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .devpanel label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 3px 0; }
+  .devpanel select, .devpanel input[type=range] { width: 150px; font-size: 12px; }
+  .devpanel pre { margin: 0 0 6px; white-space: pre; }
+  .devpanel button { font-size: 12px; padding: 3px 7px; margin: 2px 2px 0 0; }
+  #diag { left: 14px; top: 130px; }
+  #showcase { right: 14px; top: 130px; width: 290px; }
   .kbd { display: inline-block; font: 12px var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: rgba(255,255,255,.05); }
   #help ul { padding-left: 18px; line-height: 1.9; margin: 8px 0; }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: linear-gradient(#89a9c9, #5c7f57); z-index: 20; font-size: 18px; }
@@ -229,6 +238,12 @@
     <button id="m-copy">Copy course JSON</button>
     <button id="m-download">Download course JSON</button>
     <button id="m-reset">Reset to sample course</button>
+  </div>
+  <div class="actions" style="justify-content:flex-start;align-items:center">
+    <label class="muted" style="font-size:13px">Graphics quality
+      <select id="m-quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    <button id="m-showcase">Graphics showcase (G)</button>
+    <button id="m-diag">Diagnostics (`)</button>
   </div>
   <div id="editor">
     <div class="muted" id="editor-title" style="font-size:13px;margin-bottom:6px"></div>
