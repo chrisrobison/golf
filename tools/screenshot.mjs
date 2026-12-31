@@ -140,7 +140,9 @@ async function main() {
     if (/swiftshader|software|llvmpipe/i.test(info.gpu)) throw new Error('Software renderer, not a GPU: ' + info.gpu);
     console.log('GPU:', info.gpu, '| canvas', info.canvas.join('x'));
     const report = { ...info, size: [W, H], dpr: DPR, query: String(q), views: {} };
-    for (const v of VIEWS.filter((v) => (!ONLY.length || ONLY.includes(v.name)) && (v.course ? opt('course', '').includes(v.course) : !opt('course')))) {
+    // --holes=1,17 shoots the tee and an overhead of those holes of --course
+    const picked = opt('holes', '').split(',').filter(Boolean).flatMap((n) => [{ name: `h${n}-tee`, hole: n - 1 }, { name: `h${n}-aerial`, hole: n - 1, aerial: true }, ...(args.includes('--flyover') ? [{ name: `h${n}-flyover`, hole: n - 1, motion: 600 }] : [])]);
+    for (const v of picked.length ? picked : VIEWS.filter((v) => (!ONLY.length || ONLY.includes(v.name)) && (v.course ? opt('course', '').includes(v.course) : !opt('course')))) {
       const stats = await cdp.eval(`window.__view(${JSON.stringify(v)})`);
       const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
       await writeFile(join(OUT, v.name + '.jpeg'), Buffer.from(shot.data, 'base64'));

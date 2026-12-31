@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Fairway — 3D Golf</title>
 <meta name="claude:search" content="A realistic 3D golf game in the browser with a nine-hole parkland course, built with plain JavaScript and WebGL. Aim, pick a club and use a three-click swing meter; the ball flies with drag, spin and wind, then bounces and rolls on fairways, bunkers and fast sloping greens. Includes hole flyovers, a minimap, scorecard and a JSON course editor for designing your own holes.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='24' r='6' fill='%23fff' stroke='%23333'/%3E%3Cpath d='M14 2v18' stroke='%23eee' stroke-width='2'/%3E%3Cpath d='M15 2l11 4-11 4z' fill='%23e0352b'/%3E%3C/svg%3E">
@@ -77,6 +77,7 @@
   @media (pointer: coarse) { #swing-btn { display: block; } }
   /* bottom-right: minimap */
   #minimap-wrap { right: 14px; bottom: 14px; padding: 6px; }
+  #credit { position: fixed; left: 50%; bottom: 2px; transform: translateX(-50%); font-size: 10px; opacity: .7; white-space: nowrap; max-width: 98vw; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-shadow: 0 0 3px #000; }
   #minimap { display: block; width: 170px; height: 300px; border-radius: 8px; }
   @media (max-height: 640px) { #minimap { width: 120px; height: 210px; } }
   @media (max-width: 760px) { #minimap-wrap { display: none; } #shot-info { min-width: 0; bottom: 140px; } #meter-wrap { bottom: 10px; } }
@@ -130,6 +131,13 @@
   .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
   /* course menu */
   #menu .box { width: min(860px, 94vw); }
+  #m-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 8px 0 14px; max-height: min(400px, 46vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+  #m-courses button { position: relative; display: block; text-align: left; padding: 0 0 8px; overflow: hidden; }
+  #m-courses img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 6px; background: #1d271f; }
+  #m-courses b, #m-courses small { display: block; padding: 0 10px; }
+  #m-courses small { color: var(--muted); font-size: 12px; }
+  #m-courses span { position: absolute; top: 6px; right: 6px; background: var(--panel-solid); border-radius: 6px; padding: 1px 7px; font-size: 11px; color: var(--accent); }
+  #m-courses button[aria-current] { outline: 2px solid var(--accent); }
   #hole-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
   #hole-list button { text-align: left; padding: 8px 10px; }
   #hole-list button small { display: block; color: var(--muted); font-size: 12px; }
@@ -152,7 +160,68 @@
   #loading.hidden { display: none; }
   #loading .err { color: #fff; background: rgba(120,20,10,.6); padding: 12px 16px; border-radius: 10px; max-width: 560px; display: none; white-space: pre-wrap; }
   #drop-hint { position: fixed; inset: 0; background: rgba(242,193,78,.18); border: 4px dashed var(--accent); display: none; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; z-index: 30; pointer-events: none; }
+  /* saved courses */
+  #library { z-index: 22; }
+  .touch-only, #ed-panel-toggle, #ed-finishbar { display: none; }
+  #library .box { width: min(640px, 94vw); }
+  #library .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  #library .savebar { display: flex; gap: 8px; flex-wrap: wrap; }
+  #library input { font: inherit; color: var(--text); background: #1d271f; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; flex: 1; min-width: 160px; }
+  #library ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  #library li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+  #library li.on { border-color: var(--accent); }
+  #library .about { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+  #library .about small { display: block; color: var(--muted); font-size: 12px; }
+  #library .do { display: flex; gap: 6px; flex-wrap: wrap; }
+  #library button:disabled { opacity: .4; cursor: default; }
+  #library p { margin: 8px 0; font-size: 13px; }
+  #library p:empty { display: none; }
+  #library .warn { color: var(--bad); }
+  #lib-ask { border: 1px solid var(--accent); border-radius: 10px; padding: 4px 12px 10px; margin: 8px 0; }
+  #lib-ask button { margin-right: 8px; }
+  /* course editor */
+  #course-editor { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--panel-solid); font-size: 13px; }
+  #course-editor[hidden], #ed-back[hidden] { display: none; }
+  #course-editor button { font-size: 12.5px; padding: 5px 9px; }
+  #course-editor button:disabled { opacity: .4; cursor: default; }
+  #course-editor input:not([type=checkbox]), #course-editor select { font: inherit; color: var(--text); background: #1d271f; border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; min-width: 0; }
+  #ed-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  #ed-bar b { font-size: 15px; margin-right: 8px; }
+  #ed-main { flex: 1; display: flex; min-height: 0; }
+  #ed-side { width: 270px; flex: none; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--line); }
+  #ed-side label { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 6px; }
+  #ed-side label.check { display: flex; }
+  #ed-side .row, #ed-import .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  #ed-side p { margin: 0; }
+  #ed-side details ul { margin: 4px 0; padding-left: 18px; color: var(--muted); }
+  .ed-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
+  .ed-tools button.on, #ed-tabs button.on { border-color: var(--accent); color: var(--accent); }
+  #ed-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; border-bottom: 1px solid var(--line); padding-bottom: 8px; flex: none; }
+  #course-editor #ed-tabs button { padding: 5px 2px; }
+  #ed-side p.warn { color: var(--bad); }
+  #ed-side > * { flex-shrink: 0; }
+  #ed-sel { display: flex; flex-direction: column; gap: 6px; }
+  #ed-stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
+  #ed-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #ed-readout { position: absolute; right: 10px; top: 8px; background: var(--panel); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
+  #ed-readout:empty { display: none; }
+  #ed-finishbar { position: absolute; left: 0; right: 0; bottom: 34px; justify-content: center; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+  html.touch #ed-finishbar[hidden] { display: none; }
+  #ed-finishbar button { pointer-events: auto; background: var(--panel-solid); }
+  #course-editor #ed-finish { background: var(--accent); }
+  #ed-status { padding: 6px 10px; border-top: 1px solid var(--line); min-height: 30px; color: var(--muted); }
+  #ed-status.bad { color: var(--bad); }
+  #ed-ask { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,10,6,.5); }
+  #ed-ask .box, #ed-import { background: var(--panel-solid); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  #ed-ask button { margin-right: 8px; }
+  #ed-import { display: none; position: absolute; left: 12px; top: 12px; width: min(420px, 90%); max-height: 85%; overflow: auto; }
+  #ed-results { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  #ed-results button { text-align: left; }
+  #ed-log { color: var(--muted); margin-bottom: 8px; }
+  #ed-back { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 25; background: var(--panel-solid); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  @media (max-width: 700px) { #ed-main { flex-direction: column-reverse; } #ed-side { width: auto; height: 40%; border-right: 0; border-top: 1px solid var(--line); } }
 </style>
+<link rel="stylesheet" href="css/touch.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -226,12 +295,19 @@
   <div class="actions" id="card-actions"></div>
 </div></div>
 
+<div id="credit"></div>
+
 <div class="modal" id="menu"><div class="box">
   <h2 id="menu-title">Course</h2>
   <div class="sub" id="menu-sub"></div>
+  <div class="muted" id="menu-credit" style="font-size:11px;margin-bottom:6px"></div>
+  <div class="muted" style="font-size:13px">Courses</div>
+  <div id="m-courses"></div>
   <div class="muted" style="font-size:13px">Play any hole:</div>
   <div id="hole-list"></div>
   <div class="actions" style="justify-content:flex-start">
+    <button class="primary" id="m-editor">Course editor</button>
+    <button id="m-library">My courses…</button>
     <button id="m-load">Load course JSON…</button>
     <button id="m-edit-hole">Edit this hole's JSON</button>
     <button id="m-edit-course">Edit full course JSON</button>
@@ -257,7 +333,15 @@
 
 <div class="modal" id="help"><div class="box" style="width:min(640px,94vw)">
   <h2>How to play</h2>
-  <ul>
+  <ul class="touch-only">
+    <li><b>Aim</b> — drag across the course, or hold ◀ ▶ for small steps.</li>
+    <li><b>Club</b> — ‹ and › beside the club name. The yellow ring shows a full-power carry in still air.</li>
+    <li><b>Swing</b> — tap <b>Swing</b> three times: start, set power, then stop the marker on the gold sweet spot.</li>
+    <li><b>Shape</b> — tap the ball icon: left/right = draw/fade, top/bottom = high/low.</li>
+    <li><b>Camera</b> — pinch to zoom, drag with two fingers to look around, <b>Overhead</b> for the view from above. Tap the course during a shot to fast-forward.</li>
+    <li><b>Other</b> — scorecard and course menu are at the top right.</li>
+  </ul>
+  <ul class="desktop-only">
     <li><b>Aim</b> — <span class="kbd">←</span><span class="kbd">→</span> or <span class="kbd">A</span><span class="kbd">D</span> (hold <span class="kbd">Shift</span> for fine), or drag on the course.</li>
     <li><b>Club</b> — <span class="kbd">↑</span><span class="kbd">↓</span> or <span class="kbd">W</span><span class="kbd">S</span>. The yellow ring shows a full-power carry in still air.</li>
     <li><b>Swing</b> — <span class="kbd">Space</span> (or click the meter) three times: start, set power, then stop the marker on the gold sweet spot. Early = push/slice, late = pull/hook. Past 100% is an overswing.</li>

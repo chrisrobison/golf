@@ -1,5 +1,6 @@
 // ui.js — HUD, swing meter, minimap, scorecard and the course/JSON editor.
 
+import { COURSES } from './courses.js';
 import { SURF } from './course.js';
 import { clamp } from './math.js';
 
@@ -85,7 +86,29 @@ export class UI {
       }
       setTimeout(() => ($('m-copy').textContent = 'Copy course JSON'), 2000);
     };
+    for (const c of COURSES) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.dataset.file = c.file;
+      const img = new Image(480, 270);
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = c.file.replace(/courses\/(.*)\.json$/, 'courses/thumbs/$1.jpeg');
+      const name = document.createElement('b'), about = document.createElement('small');
+      name.textContent = c.name;
+      about.textContent = `${c.place} · ${c.holes} holes · par ${c.par}`;
+      card.append(img, name, about);
+      if (c.real) {
+        const tag = document.createElement('span');
+        tag.textContent = 'Real';
+        card.append(tag);
+      }
+      card.onclick = () => g.loadBundled(c.file);
+      $('m-courses').append(card);
+    }
     $('m-reset').onclick = () => g.loadDefault(true);
+    $('m-editor').onclick = () => g.editor.show();
+    $('m-library').onclick = () => g.openLibrary();
     $('m-edit-hole').onclick = () => this.openEditor('hole');
     $('m-edit-course').onclick = () => this.openEditor('course');
     $('ed-cancel').onclick = () => ($('editor').style.display = 'none');
@@ -109,7 +132,9 @@ export class UI {
       depth = 0;
       $('drop-hint').style.display = 'none';
       const f = e.dataTransfer.files[0];
-      if (f) g.loadCourseText(await f.text(), f.name);
+      if (!f) return;
+      if (g.editor.open) g.editor.openFile(f);
+      else g.loadCourseText(await f.text(), f.name);
     });
   }
 
@@ -133,6 +158,7 @@ export class UI {
   // ---------------------------------------------------------------- course & hole
   setCourse(course) {
     $('hi-course').textContent = course.name;
+    $('credit').textContent = course.attribution;
     document.title = course.name + ' — Fairway 3D Golf';
   }
 
@@ -392,6 +418,9 @@ export class UI {
     if (!course) return;
     $('menu-title').textContent = course.name;
     $('menu-sub').textContent = [course.location, course.description].filter(Boolean).join(' — ');
+    $('menu-credit').textContent = course.attribution;
+    const shown = g.libraryId ? null : new URLSearchParams(location.search).get('course') || COURSES[0].file;
+    for (const card of $('m-courses').children) card.toggleAttribute('aria-current', card.dataset.file === shown);
     const list = $('hole-list');
     list.innerHTML = '';
     course.holes.forEach((h, i) => {
@@ -403,6 +432,8 @@ export class UI {
       list.appendChild(b);
     });
     $('editor').style.display = 'none';
+    // applying JSON saves it, which a draft being tried out must not do behind the editor's back
+    for (const id of ['m-edit-hole', 'm-edit-course']) $(id).disabled = !!g.editorPlay;
     $('m-quality').value = g.qualityChoice;
     $('m-quality').options[0].textContent = `Auto (${g.autoLevel})`;
     this.openModal('menu');

@@ -8,6 +8,13 @@ A 3D golf game written in plain JavaScript and WebGL2, with a physics-based ball
 | --- | --- |
 | ![Aerial view of the island green on hole 5](docs/screenshots/island-green.jpeg) | ![Putting view with the slope grid on hole 1](docs/screenshots/putting.jpeg) |
 
+## Course editor
+
+Open **☰ Course → Course editor** to draw or adjust holes on a top-down map with elevation shading, try them, and
+shape the ground and greens, set wind and sky, and save or export the result. It can also import a mapped United
+States course by name. See
+[docs/course-editor.md](docs/course-editor.md).
+
 ## Features
 
 - **Nine-hole sample course**, Lantern Bay Golf Club (par 36), plus two-hole samples for other landscapes
@@ -20,6 +27,8 @@ A 3D golf game written in plain JavaScript and WebGL2, with a physics-based ball
 - **Low, Medium and High quality**, chosen automatically or in the course menu, with adaptive resolution
 - **Hole flyovers, minimap and scorecard**, with sound effects synthesized through the Web Audio API
 - **Built-in course editor**: edit JSON in the game, or drag and drop a course file onto the page
+- **My courses**: keep several courses in the browser and load, rename or delete them
+- **Phones and tablets**: touch controls and layouts for portrait and landscape ([docs/mobile.md](docs/mobile.md))
 
 ## Getting started
 
@@ -34,6 +43,13 @@ python3 -m http.server 8000
 Then open <http://localhost:8000>.
 
 Any static file server works. Opening `index.html` directly from disk does not, because browsers block the ES module and course file requests from `file://` pages.
+
+## Real courses
+
+Four real courses are included: **Presidio**, **Sharp Park** (Pacifica) and **Lincoln Park** (18 holes each) and
+**Golden Gate Park** (9 holes). Choose one from the picture cards in the course menu. They are built from OpenStreetMap outlines and USGS elevation data, so routing, shapes
+and slopes are close but approximate. `tools/import-course.mjs` imports other US courses; see
+[docs/real-courses.md](docs/real-courses.md).
 
 ## How to play
 
@@ -60,7 +76,7 @@ Each full swing takes three presses of <kbd>Space</kbd> (or clicks on the meter)
 | Graphics showcase | <kbd>G</kbd> |
 | Diagnostics panel | <kbd>`</kbd> |
 
-On touch devices, drag to aim and tap the **Swing** button.
+On touch devices there are on-screen controls; see [docs/mobile.md](docs/mobile.md).
 
 Scoring includes penalty strokes for water and out of bounds. A hole is picked up at five over par.
 
@@ -131,7 +147,7 @@ A biome only supplies defaults. Precedence is biome, then the course's `terrain`
 - Open the course menu (<kbd>Esc</kbd>) and choose **Load course JSON…**
 - Pass a URL in the query string: `http://localhost:8000/?course=courses/my-course.json`
 
-A course that you load from a file or change in the editor is saved in `localStorage` and restored on your next visit. Use **Reset to sample course** in the menu to return to Lantern Bay.
+A course that you load from a file or save in the editor is kept in the browser (IndexedDB) under **My courses**, and the last one is restored on your next visit. **Reset to sample course** in the menu returns to Lantern Bay without deleting anything.
 
 ## Project structure
 
@@ -168,4 +184,6 @@ Issues and pull requests are welcome. For larger changes, please open an issue f
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE), except the imported course data in `courses/presidio.json`,
+`courses/sharp-park.json`, `courses/lincoln-park.json` and `courses/golden-gate-park.json`: map data © OpenStreetMap contributors, under the
+[ODbL](https://opendatacommons.org/licenses/odbl/) (see [docs/real-courses.md](docs/real-courses.md)).

@@ -6,6 +6,7 @@
 
 import { PRESET_NAMES } from './gfx/atmosphere.js';
 import { findBiome, cleanSection, mergeLayers } from './biomes.js';
+import { gridSampler } from './terrainGrid.js';
 import { clamp, lerp, smoothstep, mulberry32, noise2, fbm, catmullRom, DEG, bearing } from './math.js';
 
 export const UNITS = { yards: 0.9144, yard: 0.9144, yd: 0.9144, meters: 1, metres: 1, m: 1, feet: 0.3048, foot: 0.3048, ft: 0.3048 };
@@ -91,6 +92,7 @@ export function parseCourse(input) {
     author: text(raw.author),
     location: text(raw.location),
     description: text(raw.description),
+    attribution: text(raw.attribution),
     units: unitName,
     U,
     greenSpeed: num(raw.greenSpeed, 10.5),
@@ -128,7 +130,9 @@ function inUnits(o, keys, U) {
 // defaults < biome < course < hole
 function mergeTerrain(biome, U, ...sections) {
   const base = biome ? inUnits(biome.terrain, ['undulation', 'surround'], U) : null;
-  return mergeLayers([{ undulation: 1.0, surround: 12, seed: 1 }, base, ...sections], ['palette']);
+  // measured ground gets no invented roll or rim unless the course asks for them
+  const grid = sections.some((s) => s?.grid);
+  return mergeLayers([{ undulation: grid ? 0 : 1.0, surround: grid ? 0 : 12, seed: 1 }, base, ...sections], ['palette']);
 }
 
 function mergeScenery(biome, U, ...sections) {
@@ -190,6 +194,7 @@ function normalizeHole(h, i, course, warnings) {
     elevation: g.elevation !== undefined ? num(g.elevation, 0) * U : undefined,
     slope: g.slope ? { toward: num(g.slope.toward, 0) * DEG, percent: num(g.slope.percent, 0) } : { toward: 0, percent: 0 },
     contours: (g.contours || []).map((c) => ({ c: P(c.center, 'green contour center'), r: num(c.radius, 5) * U, h: num(c.height, 0.2) * U })),
+    shaped: g.elevation !== undefined || !!g.slope, // an explicit surface overrides a terrain grid
     speed: num(g.speed, num(h.greenSpeed, course.greenSpeed)),
     fringe: num(g.fringe, 1.7 / U) * U,
   };
@@ -238,7 +243,10 @@ function normalizeHole(h, i, course, warnings) {
     undulation: num(tr.undulation, 1) * U,
     surround: num(tr.surround, 12) * U,
     seed: num(tr.seed, 1) + i * 17,
+    grid: tr.grid ? gridSampler(tr.grid, U) : null,
   };
+  // ground inside these shapes gets no automatic scenery trees or rocks
+  const clearings = list(h.clearings).map((s, k) => normShape(s, U, `${where} clearing ${k + 1}`));
   let bounds = null;
   if (h.bounds && Array.isArray(h.bounds.points || h.bounds)) {
     bounds = normShape({ type: 'polygon', points: h.bounds.points || h.bounds, smooth: false }, U, `${where} bounds`);
@@ -261,6 +269,7 @@ function normalizeHole(h, i, course, warnings) {
     water,
     trees,
     forests,
+    clearings,
     terrain,
     bounds,
     margin,
@@ -581,6 +590,7 @@ export class Hole {
     // ---- base terrain control points
     const tr = s.terrain;
     this.ctrl = [];
+    this.gridGreen = !!tr.grid && !s.green.shaped;
     if (s.tee.elevation !== undefined) this.ctrl.push([tp[0], tp[1], s.tee.elevation]);
     const gc = s.green.shape.center;
     if (s.green.elevation !== undefined) this.ctrl.push([gc[0], gc[1], s.green.elevation]);
@@ -653,7 +663,8 @@ export class Hole {
   base(x, y) {
     const tr = this.spec.terrain;
     let h = 0;
-    if (this.ctrl.length) {
+    if (tr.grid) h = tr.grid(x, y); // measured ground replaces the control points
+    else if (this.ctrl.length) {
       let ws = 0, hs = 0;
       for (const c of this.ctrl) {
         const w = 1 / ((x - c[0]) ** 2 + (y - c[1]) ** 2 + 900);
@@ -685,6 +696,12 @@ export class Hole {
     return h;
   }
 
+  // greenTarget without its contours
+  greenTarget0(x, y) {
+    const gc = this.greenCenter;
+    return this.greenZ - (this.greenSlope[0] * (x - gc[0]) + this.greenSlope[1] * (y - gc[1]));
+  }
+
   height(x, y) {
     const m = this.m;
     let h = this.base(x, y);
@@ -695,7 +712,11 @@ export class Hole {
       h = lerp(h, target, smoothstep(0, 0.5, wb));
     }
     const gb = this.sample(m.greenBlur, x, y);
-    if (gb > 1e-3) h = lerp(h, this.greenTarget(x, y), smoothstep(0.02, 0.62, gb));
+    if (gb > 1e-3) {
+      // over a terrain grid an unshaped green keeps the real ground, plus any contours
+      const target = this.gridGreen ? h + this.greenTarget(x, y) - this.greenTarget0(x, y) : this.greenTarget(x, y);
+      h = lerp(h, target, smoothstep(0.02, 0.62, gb));
+    }
     const tb = this.sample(m.teeBlur, x, y);
     if (tb > 1e-3) h = lerp(h, this.teeZ, smoothstep(0.03, 0.55, tb));
     const sd = this.sample(m.sandDepth, x, y);
@@ -819,7 +840,7 @@ export class Hole {
           if (d < clearance) continue;
           const clump = fbm(px / 85, py / 85, seed + 31, 3) + smoothstep(clearance, clearance + 70, d) * 0.25;
           if (clump < 0.02 - 0.1 * (dens - 1)) continue;
-          if (!this.treeClear(px, py, clearance)) continue;
+          if (!this.treeClear(px, py, clearance) || this.cleared(px, py)) continue;
           // type varies in patches
           const tsel = (fbm(px / 140, py / 140, seed + 77, 2) * 0.5 + 0.5 + r() * 0.25) * types.length;
           const type = types[Math.min(types.length - 1, Math.floor(tsel))];
@@ -840,6 +861,11 @@ export class Hole {
     }
     this.treeCell = cell;
     this.treeMap = map;
+  }
+
+  cleared(x, y) {
+    for (const c of this.spec.clearings) if (x >= c.bbox[0] && x <= c.bbox[2] && y >= c.bbox[1] && y <= c.bbox[3] && c.sdf(x, y) < 0) return true;
+    return false;
   }
 
   // optional shrubs along forest edges (scenery.understory 0..1); own RNG, so other trees never move
@@ -880,7 +906,7 @@ export class Hole {
         const px = x + (r() - 0.5) * sp, py = y + (r() - 0.5) * sp, size = r(), yaw = r() * Math.PI * 2, tone = r();
         if (!this.inGrid(px, py) || fbm(px / 45, py / 45, seed + 53, 3) < 0.08) continue;
         const radius = lo + (hi - lo) * size * size;
-        if (!this.treeClear(px, py, clear + radius) || this.sample(this.m.fairwayBlur, px, py) > 0.02) continue;
+        if (!this.treeClear(px, py, clear + radius) || this.cleared(px, py) || this.sample(this.m.fairwayBlur, px, py) > 0.02) continue;
         const rock = { x: px, y: py, z: this.height(px, py) + radius * 0.35, r: radius, yaw, tone, rock: solid };
         this.rocks.push(rock);
         if (solid) this.addCollider({ ...rock, rx: radius, capsules: [{ a: [px, py, rock.z], b: [px, py, rock.z], r: radius, part: 'rock' }] });

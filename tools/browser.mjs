@@ -53,6 +53,20 @@ class CDP {
   }
 }
 
+// waits for the game on the page to have built a hole, and says so if it never does
+export async function gameReady(cdp, ms = 60000) {
+  for (const t = Date.now(); Date.now() - t < ms; await new Promise((r) => setTimeout(r, 50)))
+    if (await cdp.eval('!window.__stale && !!window.game?.hole').catch(() => false)) return;
+  throw new Error('the game did not start');
+}
+
+// Page.reload returns before the old page is gone, so mark it to tell the two apart
+export async function reload(cdp) {
+  await cdp.eval('window.__stale = true');
+  await cdp.send('Page.reload');
+  await gameReady(cdp);
+}
+
 // Starts the server and Chrome, loads the game and collects console errors.
 // angle: 'metal', 'swiftshader' (software rendering) or 'default'
 export async function launch({ width = 1440, height = 900, dpr = 1, query = '', boot = '', angle = process.platform === 'darwin' ? 'metal' : 'default' } = {}) {
@@ -87,10 +101,12 @@ export async function launch({ width = 1440, height = 900, dpr = 1, query = '', 
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false });
     if (boot) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: boot });
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html${query && '?' + query}` });
-    for (let i = 0; i < 400; i++) {
+    let started = false;
+    for (let i = 0; i < 400 && !started; i++) {
       await new Promise((r) => setTimeout(r, 50));
-      if (await cdp.eval('!!window.game').catch(() => false)) break;
+      started = await cdp.eval('!!window.game').catch(() => false);
     }
+    if (!started) throw new Error(`the game did not start${errors.length ? ': ' + errors.join('\n') : ''}`);
     return { cdp, errors, close };
   } catch (e) {
     await close();

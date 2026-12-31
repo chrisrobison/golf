@@ -1,6 +1,7 @@
 // biomes.js — built-in biome presets (biomes/*.json) and validation of the biome-related course keys.
 // Pure; imported as JSON modules so parseCourse stays synchronous in the browser and in Node.
 // Distances in biome files are metres.
+import { gridProblem } from './terrainGrid.js';
 import parkland from '../biomes/temperate-parkland.json' with { type: 'json' };
 import coastal from '../biomes/california-coastal.json' with { type: 'json' };
 import links from '../biomes/scottish-links.json' with { type: 'json' };
@@ -26,7 +27,7 @@ export const PALETTE_KEYS = Object.keys(DEFAULT_PALETTE); // order = shader uPal
 export const DISTANT_TYPES = ['none', 'hills', 'forest', 'mountains', 'desert', 'coast', 'dunes'];
 
 const SECTION_KEYS = {
-  terrain: ['points', 'hills', 'undulation', 'surround', 'seed', 'palette', 'bare', 'cliffs'],
+  terrain: ['points', 'hills', 'undulation', 'surround', 'seed', 'palette', 'bare', 'cliffs', 'grid'],
   scenery: ['treeDensity', 'clearance', 'types', 'understory', 'groundCover', 'grass', 'rocks', 'distant'],
   sky: ['preset', 'sunAzimuth', 'sunElevation', 'sunIntensity', 'sunColor', 'exposure', 'clouds', 'haze', 'overcast', 'cloudShadow', 'shadowStrength', 'fog', 'zenith', 'horizon', 'cloudLit', 'cloudDark', 'fogSky'],
 };
@@ -72,6 +73,8 @@ export function cleanSection(section, value, where, warnings) {
     return (out[name] = o);
   };
   if (section === 'terrain') {
+    const bad = out.grid === undefined ? null : gridProblem(out.grid);
+    if (bad) { delete out.grid; drop(`"terrain.grid" ${bad}.`); }
     check(out, 'bare', range(1), '"terrain.bare" must be a number from 0 to 1');
     check(out, 'cliffs', range(1), '"terrain.cliffs" must be a number from 0 to 1');
     const p = group('palette', [...PALETTE_KEYS, 'foliage']);

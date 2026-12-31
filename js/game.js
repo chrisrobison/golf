@@ -8,10 +8,13 @@ import { composeSettings, loadChoice, saveChoice, autoDetect, deviceInfo } from 
 import { Governor } from './gfx/adaptive.js';
 import { Diagnostics } from './diagnostics.js';
 import { Showcase } from './showcase.js';
+import { Editor } from './editor/editor.js';
+import { Library, storageProblem } from './library.js';
+import { LibraryDialog } from './library-ui.js';
+import { setupTouch } from './touch.js';
 import { UI, METER_MIN, METER_MAX, scoreName, fmtToPar, YD, FT } from './ui.js';
 
 const DEFAULT_COURSE = 'courses/lantern-bay.json';
-const STORE_KEY = 'fairway.course.v1';
 const PUTT_RANGES = [2.5, 5, 8, 12, 18, 26, 36, 50]; // metres of flat roll at 100%
 const G = 9.81;
 
@@ -111,6 +114,11 @@ class Game {
     this.fixedCam = null; // showcase camera: { eye, tgt } in plan metres
     this.diag = new Diagnostics(this);
     this.showcase = new Showcase(this);
+    this.editor = new Editor(this);
+    this.library = null; // opened in boot
+    this.libraryId = null; // the saved course being played, if it is one
+    this.libraryDialog = new LibraryDialog(this);
+    this.touchUI = setupTouch(this);
     this.bindInput();
     // keep the round across page reloads when hosted with claude.hot (no-op elsewhere)
     const hot = window.claude?.hot;
@@ -165,12 +173,27 @@ class Game {
     });
   }
 
-  boot(d) {
+  async boot(d) {
     this.restore = d && d.v === 1 ? d : null;
+    let storage = null;
+    try { storage = localStorage; } catch {}
+    this.library = await Library.open();
+    try {
+      // a course kept by an earlier version moves into the library
+      if (this.library.kind !== 'memory') {
+        const failed = await this.library.migrate(storage);
+        if (failed.length) this.storageNote = `A saved course could not be moved and stays where it was (${failed[0]}).`;
+      }
+      await this.editor.preload(storage);
+    } catch (e) {
+      this.storageNote = `Saved courses could not be read: ${storageProblem(e)}.`;
+    }
+    if (this.library.kind !== 'idb') this.storageNote ||= `Limited storage: ${this.library.problem}.`;
     this.loadDefault(false);
   }
 
   hotState() {
+    if (this.editorPlay) return this.beforeEditor.state;
     if (!this.course || !this.hole) return {};
     if (this.unscored) return { v: 1, holeIndex: this.holeIndex, scores: this.scores, strokes: 0, putts: 0, ball: null, lie: null, done: false };
     const mid = (this.phase === 'flight' || this.phase === 'settle') && this.shot;
@@ -189,29 +212,56 @@ class Game {
   // ---------------------------------------------------------------- loading
   async loadDefault(force) {
     if (force) {
-      try { localStorage.removeItem(STORE_KEY); } catch {}
-    } else {
+      // the saved courses stay in the library; the game just stops opening one of them
+      this.setCourseParam(null);
+      await this.library.setCurrent(null).catch(() => {});
+    } else if (!new URLSearchParams(location.search).get('course')) {
       try {
-        const saved = localStorage.getItem(STORE_KEY);
-        if (saved && !new URLSearchParams(location.search).get('course')) {
-          if (this.loadCourseText(saved, 'your saved course', true)) return;
-          // keep a copy (editing the sample course overwrites the slot) and say so once a hole is up
-          localStorage.setItem(STORE_KEY + '.unreadable', saved);
-          this.savedFailed = true;
+        const rec = await this.library.get(await this.library.current());
+        if (rec) {
+          if (this.loadCourseText(rec.text, 'your saved course', true)) return void (this.libraryId = rec.id);
+          this.savedFailed = true; // said once a hole is up; the entry is left as it is
           this.restore = null;
         }
-      } catch {}
+      } catch (e) {
+        this.storageNote = `Your saved course could not be read: ${storageProblem(e)}.`;
+      }
     }
+    this.libraryId = null;
     const url = new URLSearchParams(location.search).get('course') || DEFAULT_COURSE;
     this.ui.loading('Loading course…');
     try {
       const res = await fetch(url, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       this.loadCourseText(await res.text(), url, true);
-      if (force) try { localStorage.removeItem(STORE_KEY); } catch {}
     } catch (e) {
       this.ui.loading(null, `Couldn't load ${url} (${e.message}).\n\nIf you opened index.html straight from disk, serve the folder instead (for example: python3 -m http.server) — or choose a course JSON file below.`);
     }
+  }
+
+  // a course from the picker: it goes in the address so a reload keeps it, and any saved course is left alone
+  async loadBundled(url) {
+    this.ui.closeAll();
+    this.ui.loading('Loading course…');
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      this.restore = null;
+      if (!this.loadCourseText(text, url, true)) return this.ui.loading(null);
+      this.libraryId = null;
+      this.setCourseParam(url);
+    } catch (e) {
+      this.ui.loading(null);
+      this.ui.toast('Course not loaded', { kind: 'bad', sub: e.message, ms: 5000 });
+    }
+  }
+
+  setCourseParam(url) {
+    const u = new URL(location.href);
+    if (url) u.searchParams.set('course', url);
+    else u.searchParams.delete('course');
+    history.replaceState(null, '', u);
   }
 
   loadCourseText(text, name, quiet) {
@@ -225,7 +275,9 @@ class Game {
       return false;
     }
     if (!quiet) {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(course.raw)); } catch {}
+      this.setCourseParam(null); // the saved copy, not the address, is what a reload should open
+      this.libraryId = null;
+      this.keep(course.raw, () => this.library.addUnique(course.raw));
       this.ui.toast(`Loaded ${course.name}`, { sub: `${course.holes.length} holes` });
     }
     if (course.warnings.length) console.warn(course.warnings.join('\n'));
@@ -239,10 +291,60 @@ class Game {
     const idx = keepHole ? clamp(this.holeIndex, 0, course.holes.length - 1) : 0;
     this.course = course;
     this.computeYardages();
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(raw)); } catch {}
+    this.setCourseParam(null);
+    const id = this.ownEntry(); // read before the save: it may have changed under us
+    this.keep(raw, () => this.library.save(raw, id));
     this.ui.setCourse(course);
     this.scores[idx] = undefined;
     this.startHole(idx, true);
+  }
+
+  // save to the library and make that entry the one the game opens with
+  async keep(raw, write) {
+    this.savedElsewhere = null;
+    try {
+      const rec = await write();
+      await this.library.setCurrent(rec.id);
+      if (this.course?.raw === raw) this.libraryId = rec.id;
+    } catch (e) {
+      this.ui.toast('Course not saved', { kind: 'bad', sub: `${storageProblem(e)}. Download the course JSON to keep it.`, ms: 9000 });
+    }
+  }
+
+  // the entry this game's copy of the course may write over: none once the editor has saved a newer one
+  ownEntry() {
+    return this.libraryId === this.savedElsewhere ? null : this.libraryId;
+  }
+
+  openLibrary() {
+    this.ui.closeModal('menu');
+    this.libraryDialog.open({
+      current: () => (this.editorPlay || !this.course ? null : { raw: this.course.raw, id: this.ownEntry() }),
+      onLoad: (rec) => this.loadSaved(rec),
+      onSaved: (rec) => {
+        this.setCourseParam(null);
+        this.libraryId = rec.id;
+        this.renameCourse(rec.name);
+        this.keep(this.course.raw, () => Promise.resolve(rec));
+        this.editor.source = null; // it reloads from here unless it has edits of its own
+      },
+      onRenamed: (rec) => { if (rec.id === this.libraryId) this.renameCourse(rec.name); this.editor.renamed(rec); },
+      onDeleted: (id) => { if (id === this.libraryId) this.libraryId = null; this.editor.deleted(id); },
+    });
+  }
+
+  renameCourse(name) {
+    this.course.raw.name = this.course.name = name;
+    this.ui.setCourse(this.course);
+  }
+
+  loadSaved(rec) {
+    this.restore = null;
+    if (!this.loadCourseText(rec.text, rec.name, true)) return;
+    this.setCourseParam(null);
+    this.libraryId = rec.id;
+    this.keep(this.course.raw, () => Promise.resolve(rec));
+    this.ui.toast(`Loaded ${this.course.name}`, { sub: `${this.course.holes.length} holes` });
   }
 
   computeYardages() {
@@ -254,7 +356,40 @@ class Game {
     });
   }
 
+  // the editor's draft, tried out: nothing is written to storage, and the round in progress is set aside
+  playDraft(course, i) {
+    if (!this.editorPlay) this.beforeEditor = { course: this.course, state: this.hotState(), id: this.libraryId };
+    this.editorPlay = true;
+    this.clearTimers();
+    this.ui.closeAll();
+    this.course = course;
+    this.scores = [];
+    this.computeYardages();
+    this.ui.setCourse(course);
+    this.startHole(i, true);
+  }
+
+  endDraftPlay() {
+    if (!this.editorPlay) return;
+    const { course, state, id } = this.beforeEditor;
+    this.libraryId = id;
+    this.ui.closeAll();
+    this.restore = state.v === 1 ? state : null;
+    this.startCourse(course);
+  }
+
+  // a round on the course the editor has just saved
+  startSaved(raw, i, id) {
+    this.ui.closeAll();
+    this.savedElsewhere = null;
+    this.libraryId = id;
+    this.restore = null;
+    this.startCourse(parseCourse(raw));
+    if (i) this.startHole(i);
+  }
+
   startCourse(course) {
+    this.editorPlay = false;
     this.course = course;
     this.scores = [];
     this.computeYardages();
@@ -291,6 +426,10 @@ class Game {
         this.ui.setHole(hole);
         this.ui.clearToasts();
         this.unscored = false;
+        if (this.storageNote) {
+          this.ui.toast('Saved courses', { kind: 'bad', sub: this.storageNote, ms: 12000 });
+          this.storageNote = '';
+        }
         if (this.savedFailed) {
           this.savedFailed = false;
           this.ui.toast('Your saved course could not be loaded', { kind: 'bad', sub: `It is still saved. ${this.loadError}`, ms: 15000 });
@@ -340,8 +479,25 @@ class Game {
     const cv = this.canvas;
     let drag = null;
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    // two fingers: spread to zoom, move together to look around
+    const fingers = new Map();
+    let pinch = null;
+    const span = () => {
+      const [a, b] = [...fingers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2 };
+    };
     cv.addEventListener('pointerdown', (e) => {
       this.sfx.init();
+      if (e.pointerType === 'touch') {
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size >= 2) {
+          drag = null;
+          pinch = span();
+          this.orbitHeld = true;
+          try { cv.setPointerCapture(e.pointerId); } catch {}
+          return;
+        }
+      }
       if (this.phase === 'flyover') { this.endFlyover(); return; }
       if (this.phase === 'flight') { if (this.shot) this.shot.fast = true; return; }
       drag = { x: e.clientX, y: e.clientY, button: e.button, moved: 0 };
@@ -349,6 +505,14 @@ class Game {
       if (e.button === 2) this.orbitHeld = true;
     });
     cv.addEventListener('pointermove', (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && fingers.size >= 2) {
+        const now = span();
+        this.zoom = clamp(this.zoom * (pinch.d / now.d), 0.45, 3.5);
+        this.orbit = clamp(this.orbit + (now.x - pinch.x) * 0.006, -Math.PI, Math.PI);
+        pinch = now;
+        return;
+      }
       if (!drag) return;
       const dx = e.clientX - drag.x;
       drag.x = e.clientX; drag.y = e.clientY;
@@ -360,7 +524,12 @@ class Game {
         this.previewDirty = true;
       }
     });
-    const end = () => { drag = null; this.orbitHeld = false; };
+    const end = (e) => {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
+      drag = null;
+      this.orbitHeld = false;
+    };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', (e) => {
@@ -374,6 +543,7 @@ class Game {
   }
 
   onKey(e, down) {
+    if (this.editor.open) return;
     if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (!down) { this.keys.delete(k); return; }
@@ -798,24 +968,33 @@ class Game {
   }
 
   // ---------------------------------------------------------------- cameras
+  // vertical field of view: a tall phone screen needs a wider lens, or the view to either side is lost
+  viewFov() {
+    const aspect = innerWidth / innerHeight;
+    return this.touchUI && aspect < 1 ? clamp((2 * Math.atan(Math.tan(20 * DEG) / aspect)) / DEG, 50, 72) : 50;
+  }
+
   addressCam() {
     const h = this.hole, b = this.ball;
     const yaw = this.aim + this.orbit;
     const f = [Math.sin(yaw), Math.cos(yaw)];
     const putter = this.club.putter;
     let D, Hh, pitch;
+    // how far below the centre of the view the ball sits; raised on a touch screen whose controls would cover it
+    let drop = (putter ? 13 : 14) * DEG;
+    if (this.clearTop < 1) drop = Math.min(drop, Math.atan((2 * clamp(this.clearTop - 0.04, 0.4, 0.9) - 1) * Math.tan((this.viewFov() * DEG) / 2)));
     if (putter) {
       const dp = dist2(b, h.pin);
       D = clamp(1.4 + dp * 0.22, 1.7, 7.5) * this.zoom;
       Hh = clamp(0.75 + dp * 0.075, 0.85, 3.4) * this.zoom;
-      pitch = -Math.atan2(Hh, D) + 13 * DEG;
+      pitch = -Math.atan2(Hh, D) + drop;
     } else {
       D = 5.2 * this.zoom;
       Hh = 1.75 * Math.sqrt(this.zoom) + (this.zoom > 1 ? (this.zoom - 1) * 2.5 : 0);
       const look = this.preview ? dist2(b, this.preview) : 150;
       const lp = [b.x + f[0] * look, b.y + f[1] * look];
       const slope = Math.atan2(h.height(lp[0], lp[1]) - b.z, look);
-      pitch = -Math.atan2(Hh, D) + 14 * DEG + slope * 0.6;
+      pitch = -Math.atan2(Hh, D) + drop + slope * 0.6;
     }
     const eye = [b.x - f[0] * D, b.y - f[1] * D, b.z + Hh];
     eye[2] = Math.max(eye[2], h.height(eye[0], eye[1]) + 0.6);
@@ -901,7 +1080,7 @@ class Game {
     // a frame timestamp can predate a press handled just before it, so never move the clock backwards
     this.last = Math.max(now, this.last);
     requestAnimationFrame((t) => this.frame(t));
-    if (this.paused || this.contextLost) return;
+    if (this.paused || this.contextLost || this.editor.open) return;
     const t0 = performance.now();
     try {
       this.advance(elapsed / 1000);
@@ -943,7 +1122,7 @@ class Game {
     if (!h || this.phase === 'loading' || this.contextLost) return;
     const r = this.renderer;
     const cam = this.cam;
-    r.setCamera(cam.eye, cam.tgt, 50);
+    r.setCamera(cam.eye, cam.tgt, this.viewFov());
     const inFlight = this.phase === 'flight' || (this.phase === 'settle' && this.shot);
     let ball;
     if (inFlight && this.ballPos) ball = this.ballPos;
@@ -1004,7 +1183,7 @@ class Game {
     });
     const m = this.meterState;
     let hint;
-    const touch = (this.touchUI ??= matchMedia('(pointer: coarse)').matches);
+    const touch = this.touchUI;
     const key = touch ? 'Tap' : '<span class="kbd">Space</span>';
     if (this.phase === 'aim') hint = touch ? `Drag to aim, then tap Swing${club.putter ? ' to putt' : ''}` : club.putter ? `Read the slope, then ${key} to start your stroke` : `Aim with <span class="kbd">←</span><span class="kbd">→</span>, then ${key} to start the swing`;
     else if (this.phase === 'swing') hint = m.stage === 'power' ? `${key} to set power` : `${key} on the gold sweet spot`;
