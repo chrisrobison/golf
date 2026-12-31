@@ -151,7 +151,7 @@ A course that you load from a file or save in the editor is kept in the browser 
 
 ## Tree models
 
-The oak and pine models in `assets/trees/` are generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree)
+The oak, pine and Monterey cypress models in `assets/trees/` are generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree)
 (MIT, © Daniel Greenheck). They are committed, so you only need to rebuild after changing `tools/build-trees.mjs` or
 the tree shapes in `js/course.js`: `npm install && npm run build`.
 

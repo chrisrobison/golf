@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates the oak and pine models with EZ-Tree (MIT) and writes assets/trees/. Run with `npm run build`.
+// Generates the oak, pine and Monterey cypress models with EZ-Tree (MIT) and writes assets/trees/. Run with `npm run build`.
 // Each tree is thinned into levels of detail and reshaped to fit its collision volume in TREE_TYPES.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { PNG } from 'pngjs';
@@ -13,7 +13,40 @@ const OUT = new URL('../assets/trees/', import.meta.url);
 const LEAVES = new URL('../node_modules/@dgreenheck/ez-tree/src/lib/assets/leaves/', import.meta.url);
 
 // per level of detail: leaves kept; for each branch depth [sides, ring step], missing = not drawn
+// EZ-Tree has no cypress: a short stout trunk, a few long twisting limbs and needle sprays on top of them.
+// The fit to the wide, shallow TREE_TYPES.cypress ellipsoid flattens the crown.
+const MONTEREY = {
+  type: 'deciduous',
+  branch: {
+    levels: 2,
+    angle: { 1: 52, 2: 72 },
+    children: { 0: 6, 1: 5 },
+    force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.012 },
+    gnarliness: { 0: 0.03, 1: 0.34, 2: 0.2 },
+    length: { 0: 26, 1: 22, 2: 8 },
+    radius: { 0: 1.8, 1: 0.85, 2: 0.6 },
+    sections: { 0: 10, 1: 8, 2: 4 },
+    segments: { 0: 8, 1: 5, 2: 3 },
+    start: { 1: 0.6, 2: 0.4 },
+    taper: { 0: 0.55, 1: 0.6, 2: 0.7 },
+    twist: { 0: 0.1, 1: 0.15, 2: 0 },
+  },
+  leaves: { type: 'pine', billboard: 'double', angle: 55, count: 16, start: 0.15, size: 3.6, sizeVariance: 0.4 },
+};
+
+// foliage gathered into flat, uneven pads that trail away from the prevailing wind (towards +x)
+function windswept([x, y, z], T) {
+  const t = Math.max(0, Math.min(1, (y - (T.cz - T.rz)) / (2 * T.rz)));
+  const pad = Math.min(2, Math.floor(t * 3));
+  const level = T.cz - T.rz + (pad + 0.55) * ((2 * T.rz) / 3);
+  return [x + T.rx * [-0.2, 0.3, 0.05][pad], level + (y - level) * 0.4, z + T.rx * [0.12, -0.08, 0][pad]];
+}
+
 const SPECIES = {
+  cypress: {
+    preset: 'Oak Medium', options: MONTEREY, seeds: [1907, 5521], cutoff: 0.3, texture: 'pine', leafScale: 1.15, shape: windswept, trunk: 1.6,
+    lods: [{ leaves: 1100, branches: [[8, 1], [5, 1], [3, 3]] }, { leaves: 300, branches: [[5, 2], [3, 4]] }],
+  },
   oak: {
     preset: 'Oak Medium', seeds: [35729, 4211], cutoff: 0.5,
     lods: [{ leaves: 1000, branches: [[8, 1], [4, 2], [3, 3]] }, { leaves: 260, branches: [[5, 2], [3, 6]] }],
@@ -24,9 +57,10 @@ const SPECIES = {
   },
 };
 
-function generate(preset, seed) {
+function generate(preset, seed, options = {}) {
   const tree = new Tree();
   tree.loadPreset(preset);
+  tree.options.copy(options);
   tree.options.seed = seed;
   // note where each branch's rings start so they can be rebuilt with fewer triangles
   const branches = [], original = tree.generateBranch.bind(tree);
@@ -54,12 +88,12 @@ function fitter(raw, T) {
 
 const q = (p, T) => Math.hypot(Math.hypot(p[0], p[2]) / T.rx, (p[1] - T.cz) / T.rz);
 
-function wood(mesh, raw, fit, T, lod) {
+function wood(mesh, raw, fit, T, lod, girth = 1.25) {
   const bole = Math.min(T.trunkH, T.cz - T.rz);
   const trunk = raw.branches[0];
   const ringPoints = (b, r) => Array.from({ length: b.segs }, (_, j) => fit(raw.wood.slice((b.start + r * (b.segs + 1) + j) * 3, (b.start + r * (b.segs + 1) + j) * 3 + 3)));
   const radius = (pts, c) => pts.reduce((s, p) => s + Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]), 0) / pts.length;
-  const foot = ringPoints(trunk, 0), trunkScale = (T.trunkR * 1.25) / radius(foot, mean(foot));
+  const foot = ringPoints(trunk, 0), trunkScale = (T.trunkR * girth) / radius(foot, mean(foot));
   for (const b of raw.branches) {
     const detail = lod.branches[b.level];
     if (!detail) continue;
@@ -102,7 +136,7 @@ function wood(mesh, raw, fit, T, lod) {
   }
 }
 
-function leaves(mesh, raw, fit, T, lod, scale = 1) {
+function leaves(mesh, raw, fit, T, lod, scale = 1, shape = (p) => p) {
   // EZ-Tree emits each leaf as two crossed quads of four vertices
   const pairs = raw.leaves.length / 24;
   const keep = Math.min(pairs, lod.leaves), grow = Math.pow(pairs / keep, 0.45) * scale;
@@ -111,7 +145,7 @@ function leaves(mesh, raw, fit, T, lod, scale = 1) {
     for (let card = 0; card < 2; card++) {
       const first = pair * 8 + card * 4;
       const corners = [0, 1, 2, 3].map((i) => fit(raw.leaves.slice((first + i) * 3, (first + i) * 3 + 3)));
-      let c = mean(corners), size = grow;
+      let c = shape(mean(corners), T), size = grow;
       const place = () => corners.map((p) => { const m = mean(corners); return c.map((v, i) => v + (p[i] - m[i]) * size); });
       let quad = place();
       while (quad.some((p) => q(p, T) > 1.08 || p[1] < 0)) {
@@ -188,11 +222,11 @@ for (const [type, s] of Object.entries(SPECIES)) {
   const T = TREE_TYPES[type];
   header.types[type] = { variants: s.seeds.length, lods: s.lods.length, cutoff: s.cutoff };
   s.seeds.forEach((seed, variant) => {
-    const raw = generate(s.preset, seed), fit = fitter(raw, T);
+    const raw = generate(s.preset, seed, s.options), fit = fitter(raw, T);
     s.lods.forEach((lod, level) => {
       const mesh = builder();
-      wood(mesh, raw, fit, T, lod);
-      leaves(mesh, raw, fit, T, lod, s.leafScale);
+      wood(mesh, raw, fit, T, lod, s.trunk);
+      leaves(mesh, raw, fit, T, lod, s.leafScale, s.shape);
       const verts = mesh.pos.length / 3;
       if (verts > 65535) throw new Error(`${type} lod${level}: ${verts} vertices do not fit 16-bit indices`);
       const floats = Buffer.from(Float32Array.from([...mesh.pos, ...mesh.nrm, ...mesh.attr, ...mesh.uv]).buffer);
@@ -204,7 +238,7 @@ for (const [type, s] of Object.entries(SPECIES)) {
       console.log(`${type} v${variant} lod${level}: ${mesh.idx.length / 3} triangles`);
     });
   });
-  writeFileSync(new URL(`${type}-leaves.png`, OUT), leafTexture(type));
+  writeFileSync(new URL(`${type}-leaves.png`, OUT), leafTexture(s.texture || type));
 }
 let json = JSON.stringify(header);
 json += ' '.repeat((4 - (json.length % 4)) % 4);

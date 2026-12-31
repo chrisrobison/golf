@@ -103,9 +103,9 @@ Known limitations:
 usable in `trees`, `forests` and `scenery.types`. `scenery.understory` (0 to 1, default 0) adds shrubs along forest
 edges from its own random stream, so no other tree moves. Fescue, flowers and reeds are decoration with no collision.
 
-### Generated oak and pine
+### Generated oak, pine and cypress
 
-`npm install && npm run build` runs `tools/build-trees.mjs`, which grows two oaks and two pines with
+`npm install && npm run build` runs `tools/build-trees.mjs`, which grows two each of oak, pine and Monterey cypress with
 [EZ-Tree](https://github.com/dgreenheck/ez-tree) (MIT), thins them to two levels of detail, fits them to the collision
 shapes and writes `assets/trees/`. The output is committed, so playing the game needs no build. The farthest level and
 water reflections still use the procedural meshes. `gfx.models=0` switches the models off, and Low quality does not use
