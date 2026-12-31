@@ -9,6 +9,8 @@
     "$schema": { "type": "string" },
     "name": { "type": "string" },
     "author": { "type": "string" },
+    "attribution": { "type": "string", "description": "Data credit, shown on screen while the course is played" },
+    "license": { "type": "string" },
     "location": { "type": "string" },
     "description": { "type": "string" },
     "units": { "enum": ["yards", "meters", "metres", "feet"], "default": "yards" },
@@ -108,7 +110,19 @@
         "palette": { "type": "object", "additionalProperties": false, "description": "Terrain and water colours; foliage multiplies leaf colours", "properties": { "rough": { "$ref": "#/$defs/rgb" }, "roughAlt": { "$ref": "#/$defs/rgb" }, "deep": { "$ref": "#/$defs/rgb" }, "dry": { "$ref": "#/$defs/rgb" }, "firstCut": { "$ref": "#/$defs/rgb" }, "fairway": { "$ref": "#/$defs/rgb" }, "tee": { "$ref": "#/$defs/rgb" }, "fringe": { "$ref": "#/$defs/rgb" }, "green": { "$ref": "#/$defs/rgb" }, "sand": { "$ref": "#/$defs/rgb" }, "soil": { "$ref": "#/$defs/rgb" }, "rock": { "$ref": "#/$defs/rgb" }, "waterShallow": { "$ref": "#/$defs/rgb" }, "waterDeep": { "$ref": "#/$defs/rgb" }, "foliage": { "$ref": "#/$defs/rgb" } } },
         "bare": { "type": "number", "minimum": 0, "maximum": 1, "description": "Share of open soil in the rough" },
         "cliffs": { "type": "number", "minimum": 0, "maximum": 1, "description": "Exposed rock on steep slopes" },
-        "seed": { "type": "integer" }
+        "seed": { "type": "integer" },
+        "grid": { "$ref": "#/$defs/grid" }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "description": "Measured ground on a regular grid, bicubic between samples. Replaces points, tee.elevation in the ground shape, and (unless the green has its own elevation or slope) shapes the green. hills add on top; undulation and surround default to 0. Coordinates are the hole's, so use it in a hole's terrain.",
+      "required": ["origin", "spacing", "heights"],
+      "properties": {
+        "origin": { "$ref": "#/$defs/point", "description": "[x, y] of heights[0][0]" },
+        "spacing": { "type": "number", "exclusiveMinimum": 0 },
+        "scale": { "type": "number", "exclusiveMinimum": 0, "default": 1, "description": "Course units per stored value" },
+        "heights": { "type": "array", "minItems": 2, "maxItems": 512, "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 512 }, "description": "Rows toward +y, values toward +x" }
       }
     },
     "scenery": {
@@ -190,6 +204,8 @@
           }
         },
         "terrain": { "$ref": "#/$defs/terrain" },
+        "clearings": { "type": "array", "items": { "$ref": "#/$defs/shape" }, "description": "No automatic scenery trees or rocks inside these" },
+        "geo": { "type": "object", "description": "Where the hole is on Earth (written by the importer; ignored by the game). origin is [lat, lon] of [0, 0]; bearing is the compass direction of +y; datum is the elevation in metres of height 0." },
         "bounds": {
           "type": "object",
           "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/point" }, "minItems": 3 }, "margin": { "type": "number" } }

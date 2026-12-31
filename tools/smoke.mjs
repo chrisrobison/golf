@@ -4,7 +4,7 @@
 //   node tools/smoke.mjs [--angle=swiftshader] [--throttle=4] [--only=play|resources|perf|safety] [--quality=low] [--shots=dir]
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { launch } from './browser.mjs';
+import { launch, reload } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -155,15 +155,16 @@ const SAFETY = `(async () => {
   out.practiceNotScored = g.unscored && g.scores.every((s) => !s);
   g.showcase.toggle(false);
 
-  localStorage.setItem('fairway.course.v1', '{"holes":[],"keep":"me"}');
+  await g.library.setCurrent((await g.library.put(null, '{"holes":[],"keep":"me"}', 'Broken')).id);
   return out;
 })()`;
 
 const SAVED = `(async () => {
   const g = window.game;
   await ready(); await sleep(300);
-  const out = { playing: g.course.name, toast: document.querySelector('#toast').textContent, kept: localStorage.getItem('fairway.course.v1'), backup: localStorage.getItem('fairway.course.v1.unreadable') };
-  localStorage.clear();
+  const list = await g.library.list();
+  const out = { playing: g.course.name, toast: document.querySelector('#toast').textContent, kept: list.find((r) => r.name === 'Broken')?.text };
+  if (out.kept !== '{"holes":[],"keep":"me"}' || !out.toast.includes('could not be loaded')) throw new Error('unreadable saved course: ' + JSON.stringify(out));
   return out;
 })()`;
 
@@ -213,14 +214,12 @@ try {
   await run('resources', RESOURCES);
   await run('safety', SAFETY);
   if (only.includes('safety')) {
-    await cdp.send('Page.reload');
-    for (let i = 0; i < 400 && !(await cdp.eval('!!window.game && !window.__xss && !!window.game.hole').catch(() => false)); i++) await new Promise((r) => setTimeout(r, 50));
+    await reload(cdp);
     await cdp.eval(HELPERS);
     console.log('saved', JSON.stringify(await cdp.eval(SAVED), null, 1));
   }
 } catch (e) {
-  console.error(e.message);
-  process.exitCode = 1;
+  errors.push('smoke run failed: ' + e.message); // so the summary below can never read "none"
 } finally {
   // the safety run loads a course with a bad fogSky on purpose
   const unexpected = errors.filter((e) => !(only.includes('safety') && e.includes('"sky.fogSky"')));
