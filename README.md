@@ -133,6 +133,12 @@ A biome only supplies defaults. Precedence is biome, then the course's `terrain`
 
 A course that you load from a file or change in the editor is saved in `localStorage` and restored on your next visit. Use **Reset to sample course** in the menu to return to Lantern Bay.
 
+## Tree models
+
+The oak and pine models in `assets/trees/` are generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree)
+(MIT, © Daniel Greenheck). They are committed, so you only need to rebuild after changing `tools/build-trees.mjs` or
+the tree shapes in `js/course.js`: `npm install && npm run build`.
+
 ## Project structure
 
 ```

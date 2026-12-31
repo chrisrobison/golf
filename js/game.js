@@ -1,5 +1,6 @@
 // game.js — game state, controls, cameras and shot flow.
 
+import { loadTreeModels } from './gfx/treeModels.js';
 import { parseCourse, Hole, SURF } from './course.js';
 import { CLUBS, simulate, launchFromSwing, clubChart, surfaceParams, flatEnv, BALL_R } from './physics.js';
 import { Renderer } from './renderer.js';
@@ -188,6 +189,7 @@ class Game {
 
   // ---------------------------------------------------------------- loading
   async loadDefault(force) {
+    await loadTreeModels(); // never rejects
     if (force) {
       try { localStorage.removeItem(STORE_KEY); } catch {}
     } else {

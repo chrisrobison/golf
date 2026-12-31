@@ -127,8 +127,9 @@ export class Renderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     const big = mb.pos.length / 3 > 65535;
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(mb.idx) : new Uint16Array(mb.idx), gl.STATIC_DRAW);
+    const uv = mb.uv ? buf(mb.uv, 5, 2) : null;
     gl.bindVertexArray(null);
-    return { vao, count: mb.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, buffers: [pos, nrm, attr, ib] };
+    return { vao, count: mb.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, buffers: [pos, nrm, attr, ib, ...(uv ? [uv] : [])], uv };
   }
 
   initShadows() {
