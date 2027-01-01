@@ -55,9 +55,10 @@ export class Trees {
     for (const m of this.meshes.values()) {
       gl.deleteVertexArray(m.vao);
       for (const b of m.buffers) gl.deleteBuffer(b);
+      if (m.uv) gl.deleteBuffer(m.uv);
     }
     this.meshes.clear();
-    for (const tex of this.textures.values()) gl.deleteTexture(tex);
+    for (const tex of this.textures.values()) gl.deleteTexture(tex.handle);
     this.textures.clear();
     this.prog = this.depthProg = null;
   }

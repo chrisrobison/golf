@@ -16,7 +16,7 @@ const drag=async(a,c)=>{await mouse('mousePressed',...a);for(let i=1;i<=6;i++)aw
 const key=async(k,code,vk,mods=0)=>{for(const type of ['keyDown','keyUp'])await cdp.send('Input.dispatchKeyEvent',{type,key:k,code,windowsVirtualKeyCode:vk,modifiers:mods});await sleep(60)};
 // page position of a world point
 const at=(x,y)=>ev(`(()=>{const e=game.editor,r=e.canvas.getBoundingClientRect(),p=e.toScreen([${x},${y}]);return [r.left+p[0],r.top+p[1]]})()`);
-const press=async(sel)=>{const p=await ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);await click(...p)};
+const press=async(sel)=>{const p=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);await click(...p)};
 const set=(sel,v)=>ev(`(()=>{const i=document.querySelector(${JSON.stringify(sel)});i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('change'));})()`);
 const H=()=>ev('JSON.parse(JSON.stringify(game.editor.h,(k,v)=>k==="grid"?undefined:v))');
 const wait=async(expr,ms=60000)=>{const t=Date.now();while(!(await ev(expr))){if(Date.now()-t>ms)throw new Error('timeout '+expr);await sleep(100)}};
