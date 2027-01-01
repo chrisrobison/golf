@@ -6,12 +6,16 @@ import { noise2, mulberry32, clamp, lerp, smoothstep, DEG } from '../math.js';
 const SEGMENTS = 160;
 export const SHORE_GAP = 170; // m from the farthest grid corner to the top of the cliff
 
-// { dir:[x,y] seaward, offset, level } in plan metres, or null when this hole has no sea
+// { dir:[x,y] seaward, offset, level } in plan metres, or null when this hole has no sea.
+// A hole that gives its sea level (scenery.distant.level) has a mapped shore: the sea then lies everywhere the
+// ground is below that level (full: true), and no cliff is made up.
 export function seaFor(hole) {
   const d = hole.spec.scenery.distant || {};
   if (d.type !== 'coast' && d.type !== 'dunes') return null;
   const b = (d.bearing ?? 270) * DEG, dir = [Math.sin(b), Math.cos(b)];
   const G = hole.grid;
+  // the far offset keeps the shader's surf line, which belongs to the made-up cliff, out of sight
+  if (Number.isFinite(d.level)) return { dir, offset: -1e5, level: d.level * hole.course.U, cliff: false, full: true, hole };
   let offset = -Infinity, level = Infinity;
   for (const x of [G.minX, G.maxX]) for (const y of [G.minY, G.maxY]) offset = Math.max(offset, x * dir[0] + y * dir[1]);
   for (let j = 0; j <= 24; j++)
@@ -22,6 +26,7 @@ export function seaFor(hole) {
 
 // height of the drawn ground once the sea has taken its side of the world
 export function shoreHeight(sea, x, y, h) {
+  if (sea.full) return sea.hole.seaGround(sea.level, x, y, h);
   const s = x * sea.dir[0] + y * sea.dir[1] - sea.offset;
   if (s <= 0) return h;
   const along = x * sea.dir[1] - y * sea.dir[0];
@@ -82,15 +87,18 @@ export function buildDistant(hole, sea = seaFor(hole)) {
       let u = clamp(0.5 + around(a, ring.freq, seed + n * 13) * 0.75 + around(a, ring.freq * 3.1, seed + n * 13 + 1) * 0.3, 0, 1);
       if (ring.jag) u = clamp(u * 0.75 + Math.abs(around(a, ring.freq * 6.3, seed + n * 13 + 2)) * 0.6, 0, 1.05);
       if (ring.mesa) u = smoothstep(0.42, 0.58, u) * (0.55 + 0.45 * clamp(0.5 + around(a, ring.freq * 1.7, seed + n + 5), 0, 1)) + 0.06;
-      // nothing on the seaward side
-      const land = sea ? 1 - smoothstep(-0.05, 0.35, c * sea.dir[1] + s * sea.dir[0]) : 1;
-      const H = lerp(ring.height[0], ring.height[1], u) * land;
+      // nothing on the seaward side; with a mapped shore, nothing where the ground runs out under water
+      // (a hill needs dry land well to either side too, or it stands as an island)
+      const dry = (b) => smoothstep(-1, 0.5, ground(cx + Math.sin(b) * R, cy + Math.cos(b) * R) - sea.level);
+      const land = !sea ? 1 : sea.full ? Math.min(...[-0.35, -0.17, 0, 0.17, 0.35].map((o) => dry(a + o))) : 1 - smoothstep(-0.05, 0.35, c * sea.dir[1] + s * sea.dir[0]);
+      // a hill partly sunk would leave slivers awash: by a mapped sea it is all there or not at all
+      const H = lerp(ring.height[0], ring.height[1], u) * (sea?.full && land < 0.99 ? 0 : land);
       const base = ground(cx + s * R, cy + c * R);
       rows.push(profile.map(([off, share], k) => {
         const r = R + off * ring.width;
         const x = cx + s * r, y = cy + c * r;
         const rough = share > 0 && !ring.mesa ? 1 + noise2(x / 90, y / 90, seed + 3) * 0.16 : 1;
-        const z = share < 0 ? Math.min(ground(x, y), base) - 30 : base + H * share * rough - (land < 0.05 ? 40 : 0);
+        const z = share < 0 ? Math.min(ground(x, y), base) - 30 : base + H * share * rough - (land < (sea?.full ? 0.99 : 0.05) ? 40 : 0);
         const t = clamp(share, 0, 1);
         const band = ring.mesa ? 0.82 + 0.36 * (noise2(z / 9, 0.5, seed) * 0.5 + 0.5) : 1 + noise2(x / 130, y / 130, seed + 4) * 0.3;
         let colour = ring.colour.map((v, j) => lerp(v, ring.top[j], ring.mesa ? smoothstep(0.9, 1, t) : t) * band);
@@ -142,6 +150,8 @@ export function buildDistant(hole, sea = seaFor(hole)) {
 // the sea as one quad reaching from under the cliff to the horizon (GL space)
 export function seaQuad(sea) {
   const [dx, dy] = sea.dir, at = (s, a) => [dx * (sea.offset + s) + dy * a, sea.level, -(dy * (sea.offset + s) - dx * a)];
-  const p = [at(-5, -6000), at(6000, -6000), at(6000, 6000), at(-5, 6000)];
+  const p = sea.full
+    ? [[-6000, -6000], [6000, -6000], [6000, 6000], [-6000, 6000]].map(([x, z]) => [x, sea.level, z])
+    : [at(-5, -6000), at(6000, -6000), at(6000, 6000), at(-5, 6000)];
   return new Float32Array([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]]);
 }

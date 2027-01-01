@@ -95,10 +95,11 @@ export function cleanSection(section, value, where, warnings) {
       check(r, 'size', (v) => Array.isArray(v) && v.length === 2 && v.every((c) => finite(c) && c > 0) && v[0] <= v[1], '"scenery.rocks.size" must be [smallest, largest] radius');
       check(r, 'solid', (v) => typeof v === 'boolean', '"scenery.rocks.solid" must be true or false');
     }
-    const d = group('distant', ['type', 'bearing']);
+    const d = group('distant', ['type', 'bearing', 'level']);
     if (d) {
       check(d, 'type', (v) => DISTANT_TYPES.includes(v), `unknown distant scenery ${JSON.stringify(d.type)}. Use ${DISTANT_TYPES.join(', ')}`);
       check(d, 'bearing', finite, '"scenery.distant.bearing" must be degrees');
+      check(d, 'level', finite, '"scenery.distant.level" must be a number');
     }
   } else {
     // sky: numbers may be written as strings, as the renderer has always accepted them

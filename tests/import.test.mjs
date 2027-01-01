@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseCourse, Hole, SURF } from '../js/course.js';
 import { gridSampler, gridProblem } from '../js/terrainGrid.js';
-import { projector, simplifyRing, assembleRings, inPolygon, clipRing } from '../js/import/geo.js';
+import { projector, simplifyRing, assembleRings, inPolygon, clipRing, seaRings } from '../js/import/geo.js';
 import { classify, ringsOf, searchQuery } from '../js/import/osm.js';
 import { parseTiff, demSampler } from '../js/import/dem.js';
 import { fetchRetry } from '../js/import/fetch.js';
@@ -168,4 +168,16 @@ test('geometry: a long lake is trimmed to the window round a hole', () => {
   const cut = clipRing(ring, [-100, -100, 100, 100]);
   assert.deepEqual([Math.min(...cut.map((p) => p[0])), Math.max(...cut.map((p) => p[0]))], [-100, 100]);
   assert.equal(clipRing(ring, [-100, 50, 100, 100]).length, 0);
+});
+
+test('the sea is on the right of a coastline, across the box or round a headland', () => {
+  const box = [0, 0, 100, 100];
+  // heading north: sea to the east
+  const [east] = seaRings([[[60, -10], [60, 110]]], box);
+  assert.ok(inPolygon([80, 50], east) && !inPolygon([40, 50], east));
+  // a headland from the south, in two pieces: water to the west, north and east of it
+  const [round] = seaRings([[[70, -10], [70, 60]], [[70, 60], [30, 60], [30, -10]]], box);
+  for (const p of [[10, 30], [50, 80], [90, 30]]) assert.ok(inPolygon(p, round), String(p));
+  assert.ok(!inPolygon([50, 30], round));
+  assert.deepEqual(seaRings([[[200, 0], [200, 100]]], box), []);
 });

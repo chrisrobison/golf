@@ -373,6 +373,7 @@ export class Renderer {
     // ---- water planes
     this.waters = [];
     for (const wb of hole.waterBodies) {
+      if (sea?.full && Math.abs(wb.level - sea.level) < 0.1) continue; // the ocean draws this one
       const b = wb.bbox, pad = 8;
       const y = wb.level;
       const quad = new Float32Array([

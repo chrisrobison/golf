@@ -31,7 +31,8 @@ affiliated with them.
 | --- | --- |
 | Hole lines, par, green / fairway / tee / bunker outlines | Wind (westerly), sun direction, mowing stripes, bunker depth |
 | Ground height, on a 4-yard grid | Nearly all trees (scattered away from play); species of mapped trees |
-| Water, woods and single trees where mapped | Ocean and hill backdrop (generic silhouettes) |
+| Water, woods and single trees where mapped | Hill backdrop (generic silhouettes) |
+| The ocean, from the mapped coastline | Seabed depth; coast beyond the terrain of a hole |
 | Lengths, measured along the mapped line | Handicaps (absent), buildings, paths, roads, fences (not imported) |
 
 Greens steeper than about 3% are smoothed, because a ball would not stop on them; the 4-yard grid and map

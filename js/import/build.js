@@ -2,13 +2,14 @@
 // Nothing is invented silently: whatever is missing or made up is listed in hole.geo.notes and the report.
 //
 // Each hole gets its own frame, as the game expects: [0, 0] on the tee, +y toward the pin, yards.
-import { projector, dist, lineDist, lineLength, inPolygon, ringDist, ringNearLine, centroid, simplifyRing, clipRing } from './geo.js';
+import { projector, dist, lineDist, lineLength, inPolygon, ringDist, ringNearLine, centroid, simplifyRing, clipRing, seaRings } from './geo.js';
 
 const YD = 0.9144, RAD = Math.PI / 180;
 export const ATTRIBUTION = 'Map data © OpenStreetMap contributors (ODbL). Elevation: USGS 3DEP.';
 export const GRID_SPACING = 4; // yards
 export const MAX_GREEN_SLOPE = 2.8; // percent; much beyond this a ball barely stops
 const REACH = 120; // yards of water and woods kept beyond a hole's own features
+const SEA_DEPTH = 3; // metres the seabed is set below sea level, whatever the elevation data says there
 
 const r1 = (v) => Math.round(v * 10) / 10 || 0;
 const degrees = (v) => Math.round(((v % 360) + 360) % 360);
@@ -64,7 +65,8 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       for (let s = 0; s < d; s += 8) trees.push({ p: [l[i - 1][0] + ((l[i][0] - l[i - 1][0]) * s) / d, l[i - 1][1] + ((l[i][1] - l[i - 1][1]) * s) / d], tags: row.tags });
     }
   }
-  const coast = features.coast.flatMap((c) => c.line.map(xy));
+  const coastLines = features.coast.map((c) => c.line.map(xy));
+  const coast = coastLines.flat();
   const ground = (p) => elevation(...P.from(p[0], p[1]));
   const courseNotes = [];
 
@@ -204,6 +206,20 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
           if (near.length) z[j][i] = near.reduce((a, b) => a + b, 0) / near.length;
         }
     if (holesInData) h.notes.push(`${holesInData} of ${rows * cols} elevation samples were missing and filled from their neighbours.`);
+    // the ocean is not mapped as an area, only as a coastline: make the area, and sink the ground under it
+    // (a yard past the grid, so its outermost samples count as inside)
+    h.sea = seaRings(coastLines.map((l) => l.map(h.local)), [x0 - 1, y0 - 1, x0 + (cols - 1) * GRID_SPACING + 1, y0 + (rows - 1) * GRID_SPACING + 1]);
+    if (h.sea.length) {
+      const wet = [];
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++)
+          if (h.sea.some((r) => inPolygon([x0 + i * GRID_SPACING, y0 + j * GRID_SPACING], r))) wet.push([j, i]);
+      if (wet.length) {
+        const heights = wet.map(([j, i]) => z[j][i]).sort((a, b) => a - b);
+        h.seaLevel = heights[Math.floor(heights.length / 2)] + 0.3;
+        for (const [j, i] of wet) z[j][i] = h.seaLevel - SEA_DEPTH;
+      } else h.sea = [];
+    }
     h.grid = { x0, y0, z };
   }
   const datum = Math.floor(Math.min(...holes.flatMap((h) => h.grid.z.map((r) => Math.min(...r)))));
@@ -289,6 +305,20 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       distant = { type: 'coast', bearing: degrees(Math.atan2(x - mx, y - my) / RAD) };
     }
 
+    const level = h.sea.length ? r1((h.seaLevel - datum) / YD) : null;
+    if (level !== null) {
+      const [x, y] = seaward ? h.local(seaward) : [1, 0], [mx, my] = h.local(mid);
+      distant = { type: 'coast', bearing: degrees(Math.atan2(x - mx, y - my) / RAD), level };
+    }
+    const water = [
+      // the level comes from the ground around the shore, since a lake can reach past the hole's grid
+      ...h.shapes.water.map((w) => {
+        const shore = w.pts.map(ground).filter((v) => v !== null).sort((a, b) => a - b);
+        return { ...clipped(w), ...(shore.length ? { elevation: r1((shore[Math.floor(shore.length * 0.1)] - datum - 0.3) / YD) } : {}) };
+      }),
+      ...h.sea.map((ring) => ({ type: 'polygon', smooth: false, points: simplifyRing(ring, 1).map((p) => p.map(r1)), elevation: level })),
+    ];
+
     const hole = {
       number: h.ref,
       // a name that only counts the hole ("Stadium 4") adds nothing
@@ -300,11 +330,7 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       green,
       fairways: h.shapes.fairways.map(poly),
       bunkers: h.shapes.bunkers.map((b) => ({ ...poly(b), depth: 0.7 })),
-      // the level comes from the ground around the shore, since a lake can reach past the hole's grid
-      ...(h.shapes.water.length ? { water: h.shapes.water.map((w) => {
-        const shore = w.pts.map(ground).filter((v) => v !== null).sort((a, b) => a - b);
-        return { ...clipped(w), ...(shore.length ? { elevation: r1((shore[Math.floor(shore.length * 0.1)] - datum - 0.3) / YD) } : {}) };
-      }) } : {}),
+      ...(water.length ? { water } : {}),
       ...(own.length ? { trees: own } : {}),
       ...(h.shapes.woods.length ? { forests: h.shapes.woods.map((w, i) => ({ shape: clipped(w), spacing: 11, ...(w.scrub ? { types: ['shrub'] } : options.biome ? {} : { types: ['cypress', 'pine'] }), seed: i + 1 })) } : {}),
       // other holes' lines stay free of the made-up scenery trees
@@ -318,7 +344,7 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       geo: { origin: P.from(...h.teeAt).map((v) => +v.toFixed(7)), bearing: +h.bearing.toFixed(2), datum, notes: h.notes },
     };
     const rise = (ground(h.pin) ?? 0) - (ground(h.teeAt) ?? 0);
-    report.holes.push({ number: h.ref, par, yards, rise: Math.round(rise), greenSlope: +slope.toFixed(1), fairways: h.shapes.own, neighbouring: h.shapes.fairways.length - h.shapes.own, bunkers: h.shapes.bunkers.length, water: h.shapes.water.length, mappedTrees: own.length, grid: `${h.grid.z[0].length}x${h.grid.z.length}`, notes: h.notes });
+    report.holes.push({ number: h.ref, par, yards, rise: Math.round(rise), greenSlope: +slope.toFixed(1), fairways: h.shapes.own, neighbouring: h.shapes.fairways.length - h.shapes.own, bunkers: h.shapes.bunkers.length, water: water.length, mappedTrees: own.length, grid: `${h.grid.z[0].length}x${h.grid.z.length}`, notes: h.notes });
     return hole;
   });
 

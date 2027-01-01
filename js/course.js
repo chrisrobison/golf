@@ -761,6 +761,24 @@ export class Hole {
     return this.sample(this.m.water, x, y) > 0.5;
   }
 
+  // The ground for drawing and planting on a hole with a mapped sea (level in metres). Past the grid the edge
+  // heights carry on, which would run every rock and low spit out to the horizon: where that stretch of
+  // edge is partly water, it is sea from there on. Solid land keeps going.
+  seaGround(level, x, y, h = this.height(x, y)) {
+    const G = this.grid;
+    const ex = clamp(x, G.minX + G.res, G.maxX - G.res), ey = clamp(y, G.minY + G.res, G.maxY - G.res);
+    const out = Math.hypot(x - ex, y - ey);
+    if (!out) return h;
+    let wet = 0;
+    const step = Math.max(12, out * 0.15); // the carried-on heights average over a wider stretch farther out
+    for (let n = -6; n <= 6; n++) {
+      const px = ex !== x ? ex : clamp(ex + n * step, G.minX + G.res, G.maxX - G.res);
+      const py = ex !== x ? clamp(ey + n * step, G.minY + G.res, G.maxY - G.res) : ey;
+      if (this.height(px, py) < level) wet++;
+    }
+    return wet > 2 ? lerp(h, level - 3, smoothstep(0, 25, out)) : h;
+  }
+
   // ---------------------------------------------------------------- wind
   resolveWind() {
     const w = this.spec.wind || {};
@@ -804,7 +822,7 @@ export class Hole {
   placeTrees() {
     const s = this.spec;
     const r = mulberry32(s.terrain.seed * 7919 + 13);
-    const trees = [];
+    let trees = [];
     const pickH = (type, range) => {
       const R = range || TREE_TYPES[type].height;
       return lerp(R[0], R[1], r());
@@ -849,7 +867,11 @@ export class Hole {
         }
     }
     this.placeUnderstory(trees);
-    this.trees = trees;
+    // nothing grows in a mapped sea, including the part of it beyond the hole's masks
+    const sea = s.scenery.distant?.level;
+    const level = sea * this.course.U;
+    this.trees = Number.isFinite(sea) ? trees.filter((t) => this.seaGround(level, t.x, t.y, t.z) > level + 1) : trees; // none on rocks awash
+    trees = this.trees;
     // spatial hash for collisions
     const cell = 12;
     const map = new Map();
