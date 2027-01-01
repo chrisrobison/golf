@@ -127,8 +127,9 @@ export class Renderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     const big = mb.pos.length / 3 > 65535;
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(mb.idx) : new Uint16Array(mb.idx), gl.STATIC_DRAW);
+    const uv = mb.uv ? buf(mb.uv, 5, 2) : null;
     gl.bindVertexArray(null);
-    return { vao, count: mb.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, buffers: [pos, nrm, attr, ib] };
+    return { vao, count: mb.idx.length, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, buffers: [pos, nrm, attr, ib, ...(uv ? [uv] : [])], uv };
   }
 
   initShadows() {
@@ -531,13 +532,14 @@ export class Renderer {
     }
   }
 
-  drawBasic(mesh, model, color, { emissive = 0, alpha = 1, wave = 0 } = {}) {
+  drawBasic(mesh, model, color, { emissive = 0, alpha = 1, wave = 0, dimples = 0 } = {}) {
     const gl = this.gl, pr = this.progs.basic;
     gl.uniformMatrix4fv(pr.u.uModel, false, model);
     gl.uniform3fv(pr.u.uColor, color);
     gl.uniform1f(pr.u.uEmissive, emissive);
     gl.uniform1f(pr.u.uAlpha, alpha);
     gl.uniform1f(pr.u.uWave, wave);
+    gl.uniform1f(pr.u.uDimples, dimples);
     gl.bindVertexArray(mesh.vao);
     gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
   }
@@ -730,7 +732,7 @@ export class Renderer {
       const b = state.ball;
       const r = Math.max(BALL_R, this.pixelSize(b.x, b.y, b.z, 2.6));
       const g = toGL(b.x, b.y, b.z);
-      this.drawBasic(this.meshes.sphere, m4.trs(g[0], g[1] + (r - BALL_R), g[2], 0, r, r, r), [0.9, 0.9, 0.88], { emissive: r > BALL_R * 3 ? 0.35 : 0.05 });
+      this.drawBasic(this.meshes.sphere, m4.trs(g[0], g[1] + (r - BALL_R), g[2], 0, r, r, r), [0.9, 0.9, 0.88], { emissive: r > BALL_R * 3 ? 0.35 : 0.05, dimples: 1 });
     }
 
     // water (blended)

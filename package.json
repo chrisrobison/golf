@@ -1,0 +1,15 @@
+{
+  "name": "fairway",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build-trees.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@dgreenheck/ez-tree": "1.1.0",
+    "pngjs": "7.0.0",
+    "three": "0.188.0"
+  }
+}

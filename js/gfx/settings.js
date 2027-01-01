@@ -14,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   grass: true,     // instanced grass blades and low plants
   bunkers: true,   // bunker lips, soil, shading and raked sand (needs turf)
   trees: true,     // new tree meshes (off: the original oak, pine and poplar)
+  models: true,    // generated oak, pine and cypress models with textured leaves (off: procedural)
   treeLod: true,   // distance levels of detail for trees
   water: true,     // wind waves, depth colour and foam
   reflections: true, // planar water reflections (off: a cheap sky-and-treeline stand-in)

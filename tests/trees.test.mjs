@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseCourse, Hole, TREE_TYPES } from '../js/course.js';
 import { simulate } from '../js/physics.js';
 import { buildTree, VARIANTS, LODS } from '../js/gfx/treeMeshes.js';
+import { parseModels } from '../js/gfx/treeModels.js';
 
 const NEW = Object.keys(TREE_TYPES);
 const verts = (mb) => Array.from({ length: mb.pos.length / 3 }, (_, i) => ({ p: mb.pos.slice(i * 3, i * 3 + 3), part: mb.attr[i * 2] }));
@@ -38,6 +39,27 @@ test('drawn silhouettes agree with the collision shapes', () => {
         const bole = Math.min(T.trunkH, T.cz - T.rz);
         for (const { p, part } of all) if (part === 0 && p[1] > 0.02 && p[1] < bole) assert.ok(Math.hypot(p[0], p[2]) <= T.trunkR * 1.9, `${label}: trunk ${(Math.hypot(p[0], p[2]) / T.trunkR).toFixed(2)}`);
       }
+});
+
+const generated = () => {
+  const file = readFileSync(new URL('../assets/trees/trees.bin', import.meta.url));
+  return parseModels(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+};
+
+test('generated models agree with the collision shapes', () => {
+  for (const [type, model] of Object.entries(generated()))
+    for (const m of Object.values(model.meshes)) {
+      const T = TREE_TYPES[type], all = verts(m), label = `${type} lod${m.lod} v${m.variant}`;
+      assert.ok(m.idx.every((i) => i < m.verts) && m.uv.length === m.verts * 2, label);
+      const leaves = all.filter((a) => a.part === 1);
+      const worst = Math.max(...leaves.map((a) => Math.hypot(Math.hypot(a.p[0], a.p[2]) / T.rx, (a.p[1] - T.cz) / T.rz)));
+      assert.ok(worst <= 1.1001, `${label}: foliage reaches ${worst.toFixed(2)} of the ellipsoid`);
+      assert.ok(Math.max(...leaves.map((a) => Math.hypot(a.p[0], a.p[2]))) >= T.rx * 0.85, `${label}: too narrow`);
+      const ys = leaves.map((a) => a.p[1]);
+      assert.ok(Math.max(...ys) - Math.min(...ys) >= 1.5 * T.rz, `${label}: too short`);
+      const bole = Math.min(T.trunkH, T.cz - T.rz);
+      for (const { p, part } of all) if (part === 0 && p[1] > 0.02 && p[1] < bole) assert.ok(Math.hypot(p[0], p[2]) <= T.trunkR * 1.9, `${label}: trunk ${(Math.hypot(p[0], p[2]) / T.trunkR).toFixed(2)}`);
+    }
 });
 
 const course = () => parseCourse(readFileSync(new URL('./archetypes.course.json', import.meta.url), 'utf8'));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Repeatable screenshots and render stats from headless Chrome (real GPU), with no dependencies.
-//   node tools/screenshot.mjs <outDir> [--only=name,name] [--query="gfx=legacy"] [--size=1440x900] [--dpr=1] [--course=path]
+//   node tools/screenshot.mjs <outDir> [--software] [--only=name,name] [--query="gfx=legacy"] [--size=1440x900] [--dpr=1] [--course=path]
 // Game-side requirements: only window.game (already exposed). Randomness, time and camera are driven from here.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -12,6 +12,7 @@ const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length
 const OUT = resolve(args.find((a) => !a.startsWith('--')) || 'shots');
 const [W, H] = opt('size', '1440x900').split('x').map(Number);
 const DPR = Number(opt('dpr', '1'));
+const SOFTWARE = args.includes('--software'); // CPU rendering for machines without a GPU: looks only, timings mean nothing
 const ONLY = opt('only', '')?.split(',').filter(Boolean);
 
 // ------------------------------------------------------------------ views (positions in course units)
@@ -101,7 +102,7 @@ const SETUP = `(async () => {
     for (let i = 0; i < 900 && r.grass?.pending; i++) g.draw(); // let background chunk building finish
     g.time += 1; g.draw(); sync();
     const times = [], cpu = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < window.__samples; i++) {
       const t0 = performance.now(); g.draw(); const t1 = performance.now(); sync();
       cpu.push(t1 - t0); times.push(performance.now() - t0);
     }
@@ -133,11 +134,12 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   const q = new URLSearchParams(opt('query', ''));
   if (opt('course')) q.set('course', opt('course'));
-  const { cdp, errors, close } = await launch({ width: W, height: H, dpr: DPR, query: String(q), boot: BOOT });
+  const { cdp, errors, close } = await launch({ width: W, height: H, dpr: DPR, query: String(q), boot: BOOT, ...(SOFTWARE && { angle: 'swiftshader' }) });
   let failed = false;
   try {
     const info = await cdp.eval(SETUP);
-    if (/swiftshader|software|llvmpipe/i.test(info.gpu)) throw new Error('Software renderer, not a GPU: ' + info.gpu);
+    await cdp.eval(`window.__samples = ${SOFTWARE ? 1 : 40}`);
+    if (!SOFTWARE && /swiftshader|software|llvmpipe/i.test(info.gpu)) throw new Error('Software renderer, not a GPU: ' + info.gpu);
     console.log('GPU:', info.gpu, '| canvas', info.canvas.join('x'));
     const report = { ...info, size: [W, H], dpr: DPR, query: String(q), views: {} };
     // --holes=1,17 shoots the tee and an overhead of those holes of --course

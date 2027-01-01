@@ -5,7 +5,7 @@ export const LEVELS = ['low', 'medium', 'high'];
 const KEY = 'fairway.quality.v1';
 
 export const PRESETS = Object.freeze({
-  low: { grass: false, grassDensity: 0, shadowSize: 1024, treeDetail: 0.6, reflections: false, reflectScale: 0.25, ao: false, ssao: 0, bloom: false, fxaa: false, msaa: 0, post: false, maxDpr: 1, adaptive: true, targetMs: 33.3 },
+  low: { grass: false, grassDensity: 0, shadowSize: 1024, treeDetail: 0.6, reflections: false, models: false, reflectScale: 0.25, ao: false, ssao: 0, bloom: false, fxaa: false, msaa: 0, post: false, maxDpr: 1, adaptive: true, targetMs: 33.3 },
   medium: { grass: true, grassDensity: 0.5, shadowSize: 2048, treeDetail: 1, reflections: true, reflectScale: 0.35, ao: true, ssao: 1, bloom: true, fxaa: true, msaa: 0, post: true, maxDpr: 1.5, adaptive: true, targetMs: 16.7 },
   high: { grass: true, grassDensity: 1, shadowSize: 4096, treeDetail: 1.35, reflections: true, reflectScale: 0.75, ao: true, ssao: 2, bloom: true, fxaa: false, msaa: 4, post: true, maxDpr: 2, adaptive: false, targetMs: 16.7 },
 });

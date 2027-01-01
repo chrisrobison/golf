@@ -1,5 +1,5 @@
 // Developer diagnostics panel (` key, or ?diag=1): frame timings, draw counts and feature switches.
-const TOGGLES = ['grass', 'turf', 'bunkers', 'water', 'reflections', 'shore', 'cloudShadows', 'shadows', 'ao', 'post', 'bloom', 'fxaa', 'treeLod', 'distant', 'light', 'grade', 'dither', 'adaptive'];
+const TOGGLES = ['grass', 'turf', 'bunkers', 'water', 'reflections', 'shore', 'cloudShadows', 'shadows', 'ao', 'post', 'bloom', 'fxaa', 'treeLod', 'models', 'distant', 'light', 'grade', 'dither', 'adaptive'];
 
 export class Diagnostics {
   constructor(game) {

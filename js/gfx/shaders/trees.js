@@ -9,6 +9,8 @@ layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aAttr;        // part (0 trunk, 1 foliage), ambient occlusion
 layout(location=3) in vec4 iPos;         // GL x, y, z, height
 layout(location=4) in vec4 iParam;       // yaw, tint, stretch, age 0..1
+layout(location=5) in vec2 aUV;          // leaf texture (generated models only)
+uniform highp float uCutoff;                   // leaf alpha cutoff, 0 when untextured
 uniform mat4 uViewProj;
 uniform mat4 uLightVP;
 uniform vec3 uCamPos;
@@ -17,13 +19,14 @@ uniform float uSway;                     // flexibility of this plant
 uniform vec4 uFade;                      // LOD fade in start/end, fade out start/end (m)
 ${NOISE}${WIND_GLSL}
 out vec3 vWorld; out vec3 vNormal; out vec3 vLocal; out vec2 vAttr; out float vTint; out vec4 vShadow;
-out float vAge; out vec2 vFade;
+out float vAge; out vec2 vFade; out vec2 vUV;
 void main() {
   float dist = length(iPos.xyz - uCamPos);
   vFade = vec2(smoothstep(uFade.x, uFade.y, dist), smoothstep(uFade.z, uFade.w, dist));
   if (vFade.x <= 0.0 || vFade.y >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 p = aPos;
-  p.xz *= mix(1.0, iParam.z, aAttr.x);
+  p.xz *= mix(1.0, iParam.z, uCutoff > 0.0 ? max(aAttr.x, smoothstep(0.12, 0.35, p.y)) : aAttr.x);
+  vUV = aUV;
   float c = cos(iParam.x), s = sin(iParam.x);
   vec3 r = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
   vec3 n = vec3(c * aNormal.x + s * aNormal.z, aNormal.y, -s * aNormal.x + c * aNormal.z);
@@ -45,12 +48,35 @@ layout(location=0) in vec3 aPos;
 layout(location=2) in vec2 aAttr;
 layout(location=3) in vec4 iPos;
 layout(location=4) in vec4 iParam;
+layout(location=5) in vec2 aUV;
+uniform highp float uCutoff;
 uniform mat4 uLightVP;
+out vec2 vUV; out float vPart;
 void main() {
-  vec3 p = aPos; p.xz *= mix(1.0, iParam.z, aAttr.x);
+  vUV = aUV; vPart = aAttr.x;
+  vec3 p = aPos; p.xz *= mix(1.0, iParam.z, uCutoff > 0.0 ? max(aAttr.x, smoothstep(0.12, 0.35, p.y)) : aAttr.x);
   float c = cos(iParam.x), s = sin(iParam.x);
   vec3 r = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
   gl_Position = uLightVP * vec4(iPos.xyz + r * iPos.w, 1.0);
+}`;
+
+const LEAF_GLSL = /* glsl */ `
+uniform sampler2D uLeafTex;
+uniform highp float uCutoff;
+in vec2 vUV;
+vec4 leafTexel() {
+  vec4 t = texture(uLeafTex, vUV);
+  vec2 d = fwidth(vUV) * 512.0;
+  t.a *= 1.0 + max(log2(max(d.x, d.y)), 0.0) * 0.25;
+  return t;
+}`;
+
+export const TREE_DEPTH_FS = /* glsl */ `#version 300 es
+precision mediump float;
+${LEAF_GLSL}
+in float vPart;
+void main() {
+  if (uCutoff > 0.0 && vPart > 0.5 && leafTexel().a < uCutoff) discard;
 }`;
 
 export const TREE_FS = /* glsl */ `#version 300 es
@@ -62,14 +88,19 @@ in float vAge; in vec2 vFade;
 uniform vec3 uBark;
 uniform vec3 uLeaf;
 uniform vec3 uLeaf2;
+${LEAF_GLSL}
 out vec4 outColor;
 void main() {
   // complementary screen-door cross-fade between levels of detail
   // interleaved gradient noise: a finer, more even pattern than white noise
   float cut = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (cut >= vFade.x || cut < vFade.y) discard;
+  bool card = uCutoff > 0.0 && vAttr.x > 0.5;
+  vec4 leaf = vec4(0.5);
+  if (card) { leaf = leafTexel(); if (leaf.a < uCutoff) discard; }
   vec3 N = normalize(vNormal);
-  if (vAttr.x > 0.5 && !gl_FrontFacing && dot(N, uCamPos - vWorld) < 0.0) N = reflect(N, normalize(uCamPos - vWorld));
+  // leaf cards carry rounded crown normals, which must not be flipped per side
+  if (!card && vAttr.x > 0.5 && !gl_FrontFacing && dot(N, uCamPos - vWorld) < 0.0) N = reflect(N, normalize(uCamPos - vWorld));
   vec3 col;
   float ao = vAttr.y;
   if (vAttr.x < 0.5) {
@@ -77,9 +108,9 @@ void main() {
   } else {
     col = mix(uLeaf, uLeaf2, vTint);
     float clump = vnoise(vLocal.xz * 22.0 + vLocal.y * 17.0) * 0.6 + vnoise(vLocal.xy * 55.0) * 0.4;
-    col *= 0.7 + 0.6 * clump;
+    col *= card ? leaf.rgb * 2.0 : vec3(0.7 + 0.6 * clump);
     col *= mix(vec3(1.12, 1.08, 0.9), vec3(0.88, 0.92, 0.98), vAge);  // young growth is brighter
-    ao *= 0.8 + 0.2 * clump;
+    if (!card) ao *= 0.8 + 0.2 * clump;
   }
   float sh = shadowAt(vShadow) * cloudShade(vWorld);
   float wrap = vAttr.x > 0.5 ? 0.45 : 0.1;

@@ -1,5 +1,6 @@
 // game.js — game state, controls, cameras and shot flow.
 
+import { loadTreeModels } from './gfx/treeModels.js';
 import { parseCourse, Hole, SURF } from './course.js';
 import { CLUBS, simulate, launchFromSwing, clubChart, surfaceParams, flatEnv, BALL_R } from './physics.js';
 import { Renderer } from './renderer.js';
@@ -211,6 +212,7 @@ class Game {
 
   // ---------------------------------------------------------------- loading
   async loadDefault(force) {
+    await loadTreeModels(); // never rejects
     if (force) {
       // the saved courses stay in the library; the game just stops opening one of them
       this.setCourseParam(null);

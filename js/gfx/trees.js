@@ -3,9 +3,9 @@
 import { hash2 } from '../math.js';
 import { treeMesh } from './geometry.js';
 import { buildTree, VARIANTS, LODS } from './treeMeshes.js';
-import { TREE_VS, TREE_FS, TREE_DEPTH_VS } from './shaders/trees.js';
-import { DEPTH_FS } from './shaders/terrain.js';
+import { TREE_VS, TREE_FS, TREE_DEPTH_VS, TREE_DEPTH_FS } from './shaders/trees.js';
 import { windGL } from './wind.js';
+import { treeModels } from './treeModels.js';
 
 const CELL = 40;       // m
 const FLOATS = 8;
@@ -40,8 +40,9 @@ export class Trees {
   constructor(renderer) {
     this.r = renderer;
     this.prog = renderer.program(TREE_VS, TREE_FS);
-    this.depthProg = renderer.program(TREE_DEPTH_VS, DEPTH_FS);
+    this.depthProg = renderer.program(TREE_DEPTH_VS, TREE_DEPTH_FS);
     this.meshes = new Map(); // built on first use, kept for the life of the context
+    this.textures = new Map();
     this.groups = [];
     this.cells = [];
     const d = renderer.settings.treeDetail;
@@ -56,6 +57,8 @@ export class Trees {
       for (const b of m.buffers) gl.deleteBuffer(b);
     }
     this.meshes.clear();
+    for (const tex of this.textures.values()) gl.deleteTexture(tex);
+    this.textures.clear();
     this.prog = this.depthProg = null;
   }
 
@@ -66,15 +69,52 @@ export class Trees {
     return s.treeLod ? [...Array(LODS).keys()] : [0];
   }
 
+  // the generated model for this type, if it is switched on and loaded
+  model(type) {
+    return this.r.settings.models && this.r.settings.trees ? treeModels()?.[type] : undefined;
+  }
+
+  // levels the model does not provide (the farthest) use the procedural mesh
   mesh(type, variant, lod) {
-    const key = type + variant + lod;
+    const model = this.model(type)?.meshes[`${variant}/${lod}`];
+    const key = type + variant + lod + (model ? 'm' : '');
     let m = this.meshes.get(key);
     if (!m) {
       const legacy = !this.r.settings.trees && LEGACY.includes(type);
-      m = this.r.upload(legacy ? treeMesh(type) : buildTree(type, lod, variant));
+      m = this.r.upload(model || (legacy ? treeMesh(type) : buildTree(type, lod, variant)));
+      if (model) m.texture = this.texture(type);
       this.meshes.set(key, m);
     }
     return m;
+  }
+
+  texture(type) {
+    let tex = this.textures.get(type);
+    if (!tex) {
+      const gl = this.r.gl, { image, cutoff } = this.model(type);
+      const handle = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, handle);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0);
+      this.textures.set(type, (tex = { handle, cutoff }));
+    }
+    return tex;
+  }
+
+  // leaf texture for the mesh about to be drawn; a cutoff of 0 means untextured
+  bindTexture(pr, texture) {
+    const gl = this.r.gl;
+    gl.uniform1f(pr.u.uCutoff, texture ? texture.cutoff : 0);
+    if (!texture) return;
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, texture.handle);
+    gl.uniform1i(pr.u.uLeafTex, 6);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   // a VAO over a shared mesh plus its own instance buffer
@@ -94,6 +134,11 @@ export class Trees {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, FLOATS * 4, off);
       gl.vertexAttribDivisor(loc, 1);
+    }
+    if (mesh.uv) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
+      gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.buffers[3]);
     gl.bindVertexArray(null);
@@ -206,6 +251,7 @@ export class Trees {
       for (const l of sets(g)) {
         if (!l.count) continue;
         gl.uniform4fv(pr.u.uFade, l.fade || ALWAYS);
+        this.bindTexture(pr, l.mesh.texture);
         gl.bindVertexArray(l.vao);
         gl.drawElementsInstanced(gl.TRIANGLES, l.mesh.count, l.mesh.type, 0, l.count);
       }
@@ -218,6 +264,7 @@ export class Trees {
     gl.useProgram(pr);
     gl.uniformMatrix4fv(pr.u.uLightVP, false, lightVP);
     for (const g of this.groups) {
+      this.bindTexture(pr, g.shadow.mesh.texture);
       gl.bindVertexArray(g.shadow.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, g.shadow.mesh.count, g.shadow.mesh.type, 0, g.shadow.count);
     }

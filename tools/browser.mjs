@@ -14,7 +14,7 @@ const CHROME = process.env.CHROME || [
 ].find(existsSync);
 
 // ------------------------------------------------------------------ static server
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png' };
 const server = createServer(async (req, res) => {
   const path = resolve(ROOT, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname));
   const file = path === ROOT ? join(ROOT, 'index.html') : path;
