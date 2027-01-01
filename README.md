@@ -46,8 +46,13 @@ Any static file server works. Opening `index.html` directly from disk does not, 
 
 ## Real courses
 
-Four real courses are included: **Presidio**, **Sharp Park** (Pacifica) and **Lincoln Park** (18 holes each) and
-**Golden Gate Park** (9 holes). Choose one from the picture cards in the course menu. They are built from OpenStreetMap outlines and USGS elevation data, so routing, shapes
+Real courses are included, chosen from a US map in the course menu:
+
+- **San Francisco area:** Presidio, TPC Harding Park, Jack Fleming 9, Olympic Club Lake, Lincoln Park, Golden Gate
+  Park, Gleneagles and Sharp Park
+- **Elsewhere:** Pebble Beach, Chambers Bay, TPC Scottsdale, Edgewood Tahoe, Augusta National and TPC Sawgrass
+
+They are built from OpenStreetMap outlines and USGS elevation data, so routing, shapes
 and slopes are close but approximate. `tools/import-course.mjs` imports other US courses; see
 [docs/real-courses.md](docs/real-courses.md).
 
@@ -184,6 +189,6 @@ Issues and pull requests are welcome. For larger changes, please open an issue f
 
 ## License
 
-Released under the [MIT License](LICENSE), except the imported course data in `courses/presidio.json`,
-`courses/sharp-park.json`, `courses/lincoln-park.json` and `courses/golden-gate-park.json`: map data © OpenStreetMap contributors, under the
+Released under the [MIT License](LICENSE), except the imported course data (every file in `courses/` with an `attribution` field):
+map data © OpenStreetMap contributors, under the
 [ODbL](https://opendatacommons.org/licenses/odbl/) (see [docs/real-courses.md](docs/real-courses.md)).

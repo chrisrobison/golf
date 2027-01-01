@@ -7,7 +7,10 @@ import { launch, gameReady, ROOT } from './browser.mjs';
 import { COURSES } from '../js/courses.js';
 
 // the hole pictured on each card (default 1)
-const HOLE = { 'sharp-park': 9 };
+const HOLE = {
+  'sharp-park': 9, 'pebble-beach': 7, 'chambers-bay': 15, 'tpc-scottsdale': 16, 'edgewood-tahoe': 16,
+  'augusta-national': 12, 'tpc-sawgrass': 17, 'harding-park': 18, 'olympic-lake': 18,
+};
 
 const shoot = (file, hole) => `(async () => {
   const g = window.game, sleep = (ms) => new Promise((r) => setTimeout(r, ms));

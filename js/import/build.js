@@ -2,12 +2,13 @@
 // Nothing is invented silently: whatever is missing or made up is listed in hole.geo.notes and the report.
 //
 // Each hole gets its own frame, as the game expects: [0, 0] on the tee, +y toward the pin, yards.
-import { projector, dist, lineDist, lineLength, inPolygon, ringDist, ringNearLine, centroid, simplifyRing } from './geo.js';
+import { projector, dist, lineDist, lineLength, inPolygon, ringDist, ringNearLine, centroid, simplifyRing, clipRing } from './geo.js';
 
 const YD = 0.9144, RAD = Math.PI / 180;
 export const ATTRIBUTION = 'Map data © OpenStreetMap contributors (ODbL). Elevation: USGS 3DEP.';
 export const GRID_SPACING = 4; // yards
 export const MAX_GREEN_SLOPE = 2.8; // percent; much beyond this a ball barely stops
+const REACH = 120; // yards of water and woods kept beyond a hole's own features
 
 const r1 = (v) => Math.round(v * 10) / 10 || 0;
 const degrees = (v) => Math.round(((v % 360) + 360) % 360);
@@ -17,13 +18,16 @@ function refOf(t) {
   return n > 0 && n < 100 ? n : null;
 }
 
-function treeType(tags, i) {
+// trees given to mapped trees and woods of unknown species, when a landscape was asked for
+const BIOME_TREES = { 'sonoran-desert': ['palm', 'shrub', 'cactus'], 'alpine-mountain': ['pine'], 'temperate-parkland': ['oak', 'pine'], 'scottish-links': ['shrub'] };
+
+function treeType(tags, i, fallback = ['pine', 'cypress', 'cypress']) {
   const s = `${tags.genus || ''} ${tags.species || ''} ${tags.taxon || ''}`.toLowerCase();
   if (/cupress|cypress/.test(s)) return { type: 'cypress', known: true };
   if (/pinus|pine|cedr|sequoia/.test(s) || tags.leaf_type === 'needleleaved') return { type: 'pine', known: true };
   if (/palm|phoenix|washingtonia/.test(s) || tags.leaf_type === 'palm') return { type: 'palm', known: true };
   if (/quercus|oak/.test(s) || tags.leaf_type === 'broadleaved') return { type: 'oak', known: true };
-  return { type: i % 3 ? 'cypress' : 'pine', known: false };
+  return { type: fallback[i % fallback.length], known: false };
 }
 
 // least-squares plane z = a + bx + cy
@@ -66,7 +70,10 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
 
   // ---- holes, one per ref
   const byRef = new Map();
+  // one course of several on the same ground: match on the hole's name and course name
+  const wanted = options.holes ? new RegExp(options.holes, 'i') : null;
   for (const h of features.holes) {
+    if (wanted && !wanted.test(`${h.tags.name ?? ''} ${h.tags['golf:course:name'] ?? ''}`)) continue;
     const ref = refOf(h.tags), line = h.line.map(xy);
     if (!onCourse(line[Math.floor(line.length / 2)])) continue;
     if (!ref) { courseNotes.push(`A hole line without a number was skipped (${h.id}).`); continue; }
@@ -158,8 +165,15 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       : h.tags.par === '3' ? 'No fairway is mapped (common for a par 3): rough runs from tee to green.' : 'No fairway is mapped: rough runs from tee to green.');
     if (!h.shapes.bunkers.length) h.notes.push('No bunkers are mapped here.');
 
+    // a lake or a canal can run for miles: keep what is near the hole, or the grids grow without limit
+    const core = [...line, ...h.green.pts, ...h.shapes.fairways.flatMap((f) => f.pts), ...h.shapes.bunkers.flatMap((f) => f.pts)].map(h.local);
+    const window = [Math.min(...core.map((p) => p[0])) - REACH, Math.min(...core.map((p) => p[1])) - REACH, Math.max(...core.map((p) => p[0])) + REACH, Math.max(...core.map((p) => p[1])) + REACH];
+    const clip = (list) => list.map((f) => ({ ...f, local: clipRing(f.pts.map(h.local), window) })).filter((f) => f.local.length);
+    h.shapes.water = clip(h.shapes.water);
+    h.shapes.woods = clip(h.shapes.woods);
+
     // grid extent: everything drawn for this hole, with room around it
-    const pts = [...line, ...h.green.pts, ...h.shapes.fairways.flatMap((f) => f.pts), ...h.shapes.bunkers.flatMap((f) => f.pts), ...h.shapes.water.flatMap((f) => f.pts)].map(h.local);
+    const pts = [...core, ...h.shapes.water.flatMap((f) => f.local)];
     const pad = 70;
     const x0 = Math.floor((Math.min(...pts.map((p) => p[0])) - pad) / GRID_SPACING) * GRID_SPACING;
     const y0 = Math.floor((Math.min(...pts.map((p) => p[1])) - pad) / GRID_SPACING) * GRID_SPACING;
@@ -199,6 +213,7 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
   const out = holes.map((h) => {
     const pt = (p) => h.local(p).map(r1);
     const poly = (f) => ({ type: 'polygon', points: simplifyRing(f.pts, 0.6).map(pt) });
+    const clipped = (f) => ({ type: 'polygon', points: simplifyRing(f.local, 0.6).map((p) => p.map(r1)) });
 
     // green surface: the measured ground, unless it is too steep for a ball to stop on
     const gp = [];
@@ -260,14 +275,15 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
     if (tagged > 0) h.notes.push(`OpenStreetMap also gives a distance of ${tagged} (units unstated); the game shows the drawn line, ${yards} yards.`);
 
     const own = h.trees.map((t, i) => {
-      const k = treeType(t.tags, i);
+      const k = treeType(t.tags, i, BIOME_TREES[options.biome]);
       if (!k.known) unknownTrees++;
       return { position: pt(t.p), type: k.type };
     });
 
     const mid = h.route[Math.floor(h.route.length / 2)];
     const seaward = coast.length ? coast.reduce((a, c) => (dist(c, mid) < dist(a, mid) ? c : a)) : null;
-    let distant = { type: 'forest' };
+    // with a landscape asked for, its own horizon stands unless the sea is near
+    let distant = options.biome ? null : { type: 'forest' };
     if (seaward && coastDist(mid) < 700) {
       const [x, y] = h.local(seaward), [mx, my] = h.local(mid);
       distant = { type: 'coast', bearing: degrees(Math.atan2(x - mx, y - my) / RAD) };
@@ -275,7 +291,8 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
 
     const hole = {
       number: h.ref,
-      ...(h.tags.name ? { name: String(h.tags.name) } : {}),
+      // a name that only counts the hole ("Stadium 4") adds nothing
+      ...(h.tags.name && !new RegExp(`^\\D*\\b${h.ref}$`).test(h.tags.name) ? { name: String(h.tags.name) } : {}),
       par,
       ...(handicap > 0 ? { handicap } : {}),
       tee,
@@ -286,15 +303,15 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
       // the level comes from the ground around the shore, since a lake can reach past the hole's grid
       ...(h.shapes.water.length ? { water: h.shapes.water.map((w) => {
         const shore = w.pts.map(ground).filter((v) => v !== null).sort((a, b) => a - b);
-        return { ...poly(w), ...(shore.length ? { elevation: r1((shore[Math.floor(shore.length * 0.1)] - datum - 0.3) / YD) } : {}) };
+        return { ...clipped(w), ...(shore.length ? { elevation: r1((shore[Math.floor(shore.length * 0.1)] - datum - 0.3) / YD) } : {}) };
       }) } : {}),
       ...(own.length ? { trees: own } : {}),
-      ...(h.shapes.woods.length ? { forests: h.shapes.woods.map((w, i) => ({ shape: poly(w), spacing: 11, types: w.scrub ? ['shrub'] : ['cypress', 'pine'], seed: i + 1 })) } : {}),
+      ...(h.shapes.woods.length ? { forests: h.shapes.woods.map((w, i) => ({ shape: clipped(w), spacing: 11, ...(w.scrub ? { types: ['shrub'] } : options.biome ? {} : { types: ['cypress', 'pine'] }), seed: i + 1 })) } : {}),
       // other holes' lines stay free of the made-up scenery trees
       ...(h.clear.length ? { clearings: h.clear.map((o) => ({ type: 'path', points: o.route.map(pt), width: 34 })) } : {}),
       wind: { speed: options.windSpeed || [5, 14], from: degrees((options.windFrom ?? 270) - h.bearing) },
       sky: { sunAzimuth: degrees((options.sunAzimuth ?? 235) - h.bearing) },
-      scenery: { distant },
+      ...(distant ? { scenery: { distant } } : {}),
       terrain: {
         grid: { origin: [h.grid.x0, h.grid.y0], spacing: GRID_SPACING, scale: 0.01, heights: z.map((row) => row.map((v) => Math.round(((v - datum) / YD) * 100))) },
       },
@@ -320,7 +337,8 @@ export function buildCourse({ name, location, outlines, features, elevation, opt
     greenSpeed: 9.5,
     biome: options.biome || 'temperate-parkland',
     outOfBoundsMargin: 40,
-    scenery: {
+    // the defaults suit San Francisco; a named landscape brings its own trees and grass
+    scenery: options.biome ? { clearance: 26, ...(options.treeDensity !== undefined ? { treeDensity: options.treeDensity } : {}) } : {
       types: ['cypress', 'cypress', 'pine'],
       treeDensity: options.treeDensity ?? 0.7,
       clearance: 26,

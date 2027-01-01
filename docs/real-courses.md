@@ -19,9 +19,9 @@ add it to `js/courses.js` and make its card picture with
 ## Licence and attribution
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
-[Open Database License](https://opendatacommons.org/licenses/odbl/). The imported files
-`courses/presidio.json`, `courses/sharp-park.json`, `courses/lincoln-park.json` and `courses/golden-gate-park.json` are derived databases and are **ODbL 1.0, not
-MIT**: keep the `attribution` and `license` fields, and share changed versions under the same licence.
+[Open Database License](https://opendatacommons.org/licenses/odbl/). The imported course files (every file in
+`courses/` with an `attribution` field) are derived databases and are **ODbL 1.0, not MIT**: keep the `attribution` and
+`license` fields, and share changed versions under the same licence.
 Elevation: USGS 3D Elevation Program (public domain). Course names belong to their owners; this project is not
 affiliated with them.
 
@@ -37,6 +37,26 @@ affiliated with them.
 Greens steeper than about 3% are smoothed, because a ball would not stop on them; the 4-yard grid and map
 outlines that take in surrounding banks cannot show a putting surface faithfully. Fine green contours are lost.
 Each hole records what was missing or changed in `geo.notes`.
+
+## Several courses on one property, and landscapes
+
+`--holes=REGEXP` keeps only holes whose name or `golf:course:name` matches, and `--biome=NAME` picks a landscape from
+`biomes/`. Water and woods are trimmed to 120 yards around each hole, so a long canal or lake stays manageable.
+
+```sh
+node tools/import-course.mjs --way=16753068 --holes='^(?!.*fleming)' --name="TPC Harding Park" --out=courses/harding-park.json
+node tools/import-course.mjs --way=16753068 --holes=fleming --name="Jack Fleming 9" --out=courses/fleming-9.json
+node tools/import-course.mjs --way=1417078425 --holes='^lakes' --out=courses/olympic-lake.json
+node tools/import-course.mjs --way=24569234 --out=courses/gleneagles.json
+node tools/import-course.mjs --relation=3741806 --biome=california-coastal --out=courses/pebble-beach.json
+node tools/import-course.mjs --way=26787026 --biome=scottish-links --out=courses/chambers-bay.json
+node tools/import-course.mjs --way=78388948 --biome=sonoran-desert --out=courses/tpc-scottsdale.json
+node tools/import-course.mjs --way=63521167 --biome=alpine-mountain --out=courses/edgewood-tahoe.json
+node tools/import-course.mjs --way=871993734 --holes='augusta national' --biome=temperate-parkland --out=courses/augusta-national.json
+node tools/import-course.mjs --relation=1783123 --holes=stadium --biome=temperate-parkland --out=courses/tpc-sawgrass.json
+```
+
+A course shows on the map when its entry in `js/courses.js` has `at: [latitude, longitude]`.
 
 ## The included courses
 

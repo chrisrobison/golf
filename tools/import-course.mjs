@@ -2,6 +2,7 @@
 // Import a real golf course from OpenStreetMap + USGS 3DEP elevation (United States only).
 //   node tools/import-course.mjs --way=30903221 --out=courses/golden-gate-park.json [--name="..."] [--location="..."]
 //   node tools/import-course.mjs --relation=2142043 --out=courses/lincoln-park.json
+//   --holes=REGEXP picks one course of several (hole or course name); --biome=NAME sets the landscape (see biomes/)
 //   node tools/import-course.mjs --search="Lincoln Park"      lists matching courses and their ids
 // Downloads are cached in ~/.cache/fairway-import (or $FAIRWAY_CACHE); --fresh ignores the cache.
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
@@ -41,7 +42,7 @@ async function main() {
   const ref = opt('way') ? { way: Number(opt('way')) } : opt('relation') ? { relation: Number(opt('relation')) } : null;
   const out = opt('out');
   if (!ref || !out) throw new Error('Give --way=ID or --relation=ID, and --out=file.json (see the top of this file).');
-  const { course, report } = await importCourse(ref, { cache, log, fetchFn, name: opt('name'), location: opt('location') });
+  const { course, report } = await importCourse(ref, { cache, log, fetchFn, name: opt('name'), location: opt('location'), options: { holes: opt('holes'), biome: opt('biome') } });
   const parsed = parseCourse(course);
   const text = courseText(course);
   await writeFile(out, text);

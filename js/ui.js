@@ -1,6 +1,7 @@
 // ui.js — HUD, swing meter, minimap, scorecard and the course/JSON editor.
 
 import { COURSES } from './courses.js';
+import { CourseMap } from './course-map.js';
 import { SURF } from './course.js';
 import { clamp } from './math.js';
 
@@ -86,26 +87,7 @@ export class UI {
       }
       setTimeout(() => ($('m-copy').textContent = 'Copy course JSON'), 2000);
     };
-    for (const c of COURSES) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.dataset.file = c.file;
-      const img = new Image(480, 270);
-      img.loading = 'lazy';
-      img.alt = '';
-      img.src = c.file.replace(/courses\/(.*)\.json$/, 'courses/thumbs/$1.jpeg');
-      const name = document.createElement('b'), about = document.createElement('small');
-      name.textContent = c.name;
-      about.textContent = `${c.place} · ${c.holes} holes · par ${c.par}`;
-      card.append(img, name, about);
-      if (c.real) {
-        const tag = document.createElement('span');
-        tag.textContent = 'Real';
-        card.append(tag);
-      }
-      card.onclick = () => g.loadBundled(c.file);
-      $('m-courses').append(card);
-    }
+    this.courseMap = new CourseMap($('m-courses'), (file) => g.loadBundled(file));
     $('m-reset').onclick = () => g.loadDefault(true);
     $('m-editor').onclick = () => g.editor.show();
     $('m-library').onclick = () => g.openLibrary();
@@ -420,7 +402,7 @@ export class UI {
     $('menu-sub').textContent = [course.location, course.description].filter(Boolean).join(' — ');
     $('menu-credit').textContent = course.attribution;
     const shown = g.libraryId ? null : new URLSearchParams(location.search).get('course') || COURSES[0].file;
-    for (const card of $('m-courses').children) card.toggleAttribute('aria-current', card.dataset.file === shown);
+    this.courseMap.show(shown);
     const list = $('hole-list');
     list.innerHTML = '';
     course.holes.forEach((h, i) => {

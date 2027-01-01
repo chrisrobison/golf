@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseCourse, Hole, SURF } from '../js/course.js';
 import { gridSampler, gridProblem } from '../js/terrainGrid.js';
-import { projector, simplifyRing, assembleRings, inPolygon } from '../js/import/geo.js';
+import { projector, simplifyRing, assembleRings, inPolygon, clipRing } from '../js/import/geo.js';
 import { classify, ringsOf, searchQuery } from '../js/import/osm.js';
 import { parseTiff, demSampler } from '../js/import/dem.js';
 import { fetchRetry } from '../js/import/fetch.js';
@@ -162,3 +162,10 @@ for (const [file, holes, par] of [['lincoln-park', 18, 69], ['golden-gate-park',
     }
   });
 }
+
+test('geometry: a long lake is trimmed to the window round a hole', () => {
+  const ring = [[-5000, -2], [5000, -2], [5000, 2], [-5000, 2]];
+  const cut = clipRing(ring, [-100, -100, 100, 100]);
+  assert.deepEqual([Math.min(...cut.map((p) => p[0])), Math.max(...cut.map((p) => p[0]))], [-100, 100]);
+  assert.equal(clipRing(ring, [-100, 50, 100, 100]).length, 0);
+});

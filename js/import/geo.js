@@ -99,3 +99,22 @@ export function assembleRings(ways) {
   }
   return rings;
 }
+
+// the part of a ring inside the box [x0, y0, x1, y1] (Sutherland-Hodgman); empty if none of it is
+export function clipRing(ring, box) {
+  let out = ring;
+  for (const [axis, limit, sign] of [[0, box[0], 1], [1, box[1], 1], [0, box[2], -1], [1, box[3], -1]]) {
+    const src = out;
+    out = [];
+    src.forEach((b, i) => {
+      const a = src[(i + src.length - 1) % src.length];
+      const ina = (a[axis] - limit) * sign >= 0, inb = (b[axis] - limit) * sign >= 0;
+      if (ina !== inb) {
+        const t = (limit - a[axis]) / (b[axis] - a[axis]);
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+      if (inb) out.push(b);
+    });
+  }
+  return out.length >= 3 ? out : [];
+}
